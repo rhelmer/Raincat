@@ -3,7 +3,7 @@ module Nxt.Types
      Texture(Texture),
      textureWidth,
      textureHeight,
-     textureObject,
+     textureHandle,
      Nxt.Types.Rect(Rect),
      rectX,
      rectY,
@@ -20,17 +20,12 @@ module Nxt.Types
      polyIntersect,
      Direction(DirLeft,DirRight)) where
 
-import Graphics.Rendering.OpenGL as GL hiding (Rect)
-
--- Direction
-data Direction = DirLeft | DirRight
-
 -- Texture
 data Texture = Texture
     {
-        textureWidth :: GLsizei,
-        textureHeight :: GLsizei,
-        textureObject :: TextureObject
+        textureWidth :: Int,
+        textureHeight :: Int,
+        textureHandle :: Int
     }
 
 -- Rect
@@ -82,6 +77,9 @@ data Poly = Poly
     }
     deriving Show
 
+-- Direction
+data Direction = DirLeft | DirRight
+
 -- dotProduct
 dotProduct :: Vector2d -> Vector2d -> Double
 dotProduct (p1X, p1Y) (p2X, p2Y) = p1X * p2X + p1Y * p2Y
@@ -125,4 +123,3 @@ polyIntersect polyA polyB =
 
     in
         all overlap polyAPairVerts && all overlap polyBPairVerts
-

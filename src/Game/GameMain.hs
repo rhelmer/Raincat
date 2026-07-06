@@ -5,7 +5,8 @@ import Data.List
 import Data.Maybe
 import Control.Monad.State
 import Data.IORef
-import qualified Graphics.UI.GLUT as Glut
+import Platform
+import Platform.Types
 import World.World
 import Rain.Rain as Rain
 import Nxt.Types
@@ -43,7 +44,7 @@ gameMain worldStateRef mainCallback = do
         mousePosRef' = mousePosRef worldState
     mousePos' <- readIORef (mousePosRef worldState)
     keys' <- readIORef (keysStateRef worldState)
-    Glut.Size winW winH <- Glut.get Glut.windowSize
+    (winW, winH) <- getWindowSize
     let (mousex, mousey) = translateMousePos mousePos' winW winH
 
     -- update camera pos
@@ -152,14 +153,14 @@ gameMain worldStateRef mainCallback = do
     -- let lvl = curLevel worldState
     writeIORef worldStateRef (worldState {gameState = gameState', keysStateRef = keysRef', mousePosRef = mousePosRef', mainPanel = mainPanel', itemPanel = itemPanel', messagePanel = messagePanel'})
 
-    Glut.postRedisplay Nothing
+    postRedisplay
     endTime <- getCurrentTime
 
     let timeDiff = truncate (1000 * diffUTCTime endTime startTime)
         timeSleep = if timeDiff < refreshMS then refreshMS - timeDiff else 0
     --print timeDiff
 
-    Glut.addTimerCallback timeSleep (mainCallback worldStateRef)
+    addTimerCallback timeSleep (mainCallback worldStateRef)
 
 -- updateFireHydrants
 updateFireHydrants :: GoStopState -> Cat -> WorldState -> [FireHydrant]

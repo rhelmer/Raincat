@@ -17,7 +17,6 @@ module Items.Items
      drawItemBut,
      mouseOverItemBut) where
 
-import Graphics.Rendering.OpenGL as GL
 import Nxt.Graphics
 import Nxt.Types
 import Input.InputState hiding (mouseX, mouseY)
@@ -57,17 +56,17 @@ drawItemAt :: Double -> Double -> Item -> IO ()
 drawItemAt x y (Item _ itemTex _ _) = do
     let x' = x - (fromIntegral $ textureWidth itemTex :: Double) / 2.0
         y' = y - (fromIntegral $ textureHeight itemTex :: Double) / 2.0
-    Nxt.Graphics.drawTexture x' y' itemTex (1.0::GLdouble)
+    Nxt.Graphics.drawTexture x' y' itemTex 1.0
 
 -- drawItem
 drawItem :: Item -> IO ()
 drawItem (Item (itemX, itemY) itemTex _ _) =
-    Nxt.Graphics.drawTexture itemX itemY itemTex (1.0::GLdouble)
+    Nxt.Graphics.drawTexture itemX itemY itemTex 1.0
 
 -- drawItemBut
 drawItemBut :: ItemButton -> IO ()
 drawItemBut (ItemButton (itemPosX, itemPosY) itemTex _ _ _) =
-    Nxt.Graphics.drawTexture itemPosX itemPosY itemTex (1.0::GLdouble)
+    Nxt.Graphics.drawTexture itemPosX itemPosY itemTex 1.0
 
 -- mouseOverItemBut
 mouseOverItemBut :: MousePos -> ItemButton -> Bool

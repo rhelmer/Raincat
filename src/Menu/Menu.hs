@@ -4,8 +4,8 @@ module Menu.Menu
      howtoMain,
      howtoDraw) where
 
-import Graphics.Rendering.OpenGL as GL hiding (get)
-import qualified Graphics.UI.GLUT as Glut
+import Platform
+import Nxt.Color
 import Data.IORef
 import Data.Time.Clock
 import World.World
@@ -52,7 +52,7 @@ menuMain worldStateRef mainCallback = do
     worldState <- readIORef worldStateRef
     keys'      <- readIORef (keysStateRef worldState)
 
-    Size winW winH <- Glut.get Glut.windowSize
+    (winW, winH) <- getWindowSize
     mousePos <- readIORef (mousePosRef worldState)
     let (mousex, mousey) = translateMousePos mousePos winW winH
 
@@ -156,13 +156,13 @@ menuMain worldStateRef mainCallback = do
 
     writeIORef worldStateRef worldState'
 
-    Glut.postRedisplay Nothing
+    postRedisplay
     endTime <- getCurrentTime
 
     let timeDiff = truncate (1000 * diffUTCTime endTime startTime)
         timeSleep = if timeDiff < refreshMS then refreshMS - timeDiff else 0
 
-    Glut.addTimerCallback timeSleep (mainCallback worldStateRef)
+    addTimerCallback timeSleep (mainCallback worldStateRef)
 
 -- menuDraw
 menuDraw :: IORef WorldState -> IO ()
@@ -171,7 +171,7 @@ menuDraw worldStateRef = do
 
     Nxt.Graphics.begin
 
-    Nxt.Graphics.drawTexture 0.0 0.0 (fst $ menuTextures worldState) (1.0::GLdouble)
+    Nxt.Graphics.drawTexture 0.0 0.0 (fst $ menuTextures worldState) 1.0
 
     {-Nxt.Graphics.drawRect howtoRect (Color4 0.0 1.0 1.0 0.5)
     Nxt.Graphics.drawRect lvl1Rect (Color4 0.0 1.0 1.0 0.5)
@@ -199,7 +199,7 @@ howtoMain worldStateRef mainCallback = do
 
     worldState <- readIORef worldStateRef
     keys' <- readIORef (keysStateRef worldState)
-    Size winW winH <- Glut.get Glut.windowSize
+    (winW, winH) <- getWindowSize
     mousePos <- readIORef (mousePosRef worldState)
     let (mousex, mousey) = translateMousePos mousePos winW winH
 
@@ -209,13 +209,13 @@ howtoMain worldStateRef mainCallback = do
 
     writeIORef worldStateRef (worldState {gameState = gameState'})
 
-    Glut.postRedisplay Nothing
+    postRedisplay
     endTime <- getCurrentTime
 
     let timeDiff = truncate (1000 * diffUTCTime endTime startTime)
         timeSleep = if timeDiff < refreshMS then refreshMS - timeDiff else 0
 
-    Glut.addTimerCallback timeSleep (mainCallback worldStateRef)
+    addTimerCallback timeSleep (mainCallback worldStateRef)
 
 -- howtoDraw
 howtoDraw :: IORef WorldState -> IO ()
@@ -224,7 +224,7 @@ howtoDraw worldStateRef = do
 
     Nxt.Graphics.begin
 
-    Nxt.Graphics.drawTexture 0.0 0.0 (snd $ menuTextures worldState) (1.0::GLdouble)
+    Nxt.Graphics.drawTexture 0.0 0.0 (snd $ menuTextures worldState) 1.0
     --Nxt.Graphics.drawRect backRect (Color4 0.0 1.0 1.0 0.5)
 
     -- mouse cursor position

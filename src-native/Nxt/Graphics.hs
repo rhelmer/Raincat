@@ -25,22 +25,19 @@ import qualified SDL.Image as SDLImage hiding (loadTexture)
 import qualified SDL.Vect
 import qualified SDL.Video
 import Nxt.Types hiding (rectX, rectY, rectWidth, rectHeight)
+import Nxt.Color
+import Platform.Types (fromGLdouble, toGLdouble)
 import Unsafe.Coerce
 
--- initWindow
-initWindow :: Size -> String -> IO ()
-initWindow windowSize windowTitle = do
+initWindow :: (Int, Int) -> String -> IO ()
+initWindow (w, h) windowTitle = do
     _ <- getArgsAndInitialize
-
-    initialWindowSize $= windowSize
+    initialWindowSize $= Size w h
     initialDisplayMode $= [DoubleBuffered]
-
     _ <- createWindow windowTitle
-
     return ()
 
--- initGraphics
-initGraphics :: GLdouble -> GLdouble -> IO ()
+initGraphics :: Double -> Double -> IO ()
 initGraphics screenResWidth screenResHeight = do
     blend $= Enabled
     blendFunc $= (GL.SrcAlpha, OneMinusSrcAlpha)
@@ -53,26 +50,15 @@ initGraphics screenResWidth screenResHeight = do
 
     return ()
 
--- begin
 begin :: IO ()
 begin =
     clear [ColorBuffer, DepthBuffer]
 
--- end
 end :: IO ()
 end = do
     swapBuffers
     flush
 
--- toGLdouble
-toGLdouble :: a -> GLdouble
-toGLdouble = unsafeCoerce
-
--- fromGLdouble
-fromGLdouble :: a -> Double
-fromGLdouble = unsafeCoerce
-
--- loadTexture (only specified to load PNGs)
 loadTexture :: String -> IO Nxt.Types.Texture
 loadTexture textureFilePath = do
     surface <- SDLImage.load textureFilePath
@@ -100,23 +86,20 @@ loadTexture textureFilePath = do
 
     SDL.Video.freeSurface surface
 
-    return (Nxt.Types.Texture width height textureObj)
+    return (Nxt.Types.Texture width height (fromIntegral textureObj))
 
--- freeTexture
 freeTexture :: Nxt.Types.Texture -> IO ()
 freeTexture tex =
-    deleteObjectNames [textureObject tex]
+    deleteObjectNames [fromIntegral (textureHandle tex)]
 
--- drawTexture
-drawTexture :: Double -> Double -> Nxt.Types.Texture -> GLdouble -> IO ()
+drawTexture :: Double -> Double -> Nxt.Types.Texture -> Double -> IO ()
 drawTexture x y tex alpha =
     drawTextureFlip x y tex alpha False
 
--- drawTextureFlip
-drawTextureFlip :: Double -> Double -> Nxt.Types.Texture -> GLdouble -> Bool -> IO ()
+drawTextureFlip :: Double -> Double -> Nxt.Types.Texture -> Double -> Bool -> IO ()
 drawTextureFlip x y tex alpha fliped = do
     texture Texture2D $= Enabled
-    textureBinding Texture2D $= Just (textureObject tex)
+    textureBinding Texture2D $= Just (fromIntegral (textureHandle tex))
 
     let texWidth = fromIntegral $ textureWidth tex
         texHeight = fromIntegral $ textureHeight tex
@@ -138,15 +121,14 @@ drawTextureFlip x y tex alpha fliped = do
 
     texture Texture2D $= Disabled
 
--- drawString (using Helvetica 12pt font)
-drawString :: GLfloat -> GLfloat -> String -> Color4 GLfloat -> IO ()
+drawString :: Float -> Float -> String -> Color4 Float -> IO ()
 drawString x y string col = do
-    color col
+    color (Color4 (c1::GLfloat) c2 c3 c4)
     currentRasterPosition $= Vertex4 x y (0.0::GLfloat) (1.0::GLfloat)
     renderString Helvetica12 string
+  where Color4 c1 c2 c3 c4 = col
 
--- drawRect
-drawRect :: Nxt.Types.Rect -> Color4 GLdouble -> IO ()
+drawRect :: Nxt.Types.Rect -> Color4 Double -> IO ()
 drawRect (Rect rectX rectY rectWidth rectHeight) rectColor = do
     let rX = toGLdouble rectX
         rY = toGLdouble rectY
@@ -158,42 +140,37 @@ drawRect (Rect rectX rectY rectWidth rectHeight) rectColor = do
                         Vertex3 rX (rY + rH) 0.0]
 
     renderPrimitive Quads $ do
-        mapM_ color  [rectColor]
+        mapM_ (color . toGLColor) [rectColor]
         mapM_ vertex rectVertices
+  where toGLColor (Color4 r g b a) = Color4 (unsafeCoerce r) (unsafeCoerce g) (unsafeCoerce b) (unsafeCoerce a)
 
--- drawPoly
-drawPoly :: Nxt.Types.Poly -> Color4 GLdouble -> IO ()
+drawPoly :: Nxt.Types.Poly -> Color4 Double -> IO ()
 drawPoly (Poly _ points) polyColor = do
     let polyVerts = map (\(x,y) -> Vertex3 (toGLdouble x) (toGLdouble y) (0.0::GLdouble)) points
 
     renderPrimitive Polygon $ do
-        mapM_ color [polyColor]
+        mapM_ (color . toGLColor) [polyColor]
         mapM_ vertex polyVerts
+  where toGLColor (Color4 r g b a) = Color4 (unsafeCoerce r) (unsafeCoerce g) (unsafeCoerce b) (unsafeCoerce a)
 
--- worldTransform
 worldTransform :: Double -> Double -> IO ()
 worldTransform worldX worldY = do
     loadIdentity
     translate (Vector3 (toGLdouble worldX) (toGLdouble worldY) 0.0)
 
--- cycleTextures
 cycleTextures :: String -> Int -> Int -> IO [Nxt.Types.Texture]
 cycleTextures filePath frames frameTime = do
     texLists <- mapM (\n -> Nxt.Graphics.loadTexture (filePath ++ show n ++ ".png")) [1..frames]
     let textures = cycle $ foldr ((++) . replicate frameTime) [] texLists
-
     return textures
 
--- cycleTextures2
 cycleTextures2 :: String -> Int -> Int -> Int -> IO [Nxt.Types.Texture]
 cycleTextures2 filePath frames lastFrame frameTime = do
     texLists <- mapM (\n -> Nxt.Graphics.loadTexture (filePath ++ show n ++ ".png")) [1..frames]
     texLists2 <- Nxt.Graphics.loadTexture (filePath ++ show lastFrame ++ ".png");
     let textures = foldr ((++) . replicate frameTime) (repeat texLists2) texLists
-
     return textures
 
--- repeatTexturesN
 repeatTexturesN :: String -> Int -> Int -> Int -> Int -> Int -> Int -> IO [Nxt.Types.Texture]
 repeatTexturesN filePath frames startRepeat endRepeat nRepeats lastFrame frameTime = do
     texLists <- mapM (\n -> Nxt.Graphics.loadTexture (filePath ++ show n ++ ".png")) [1..frames]
@@ -206,6 +183,4 @@ repeatTexturesN filePath frames startRepeat endRepeat nRepeats lastFrame frameTi
                    take (nRepeats * frameTime * (endRepeat - startRepeat)) (cycle $ foldr ((++) . replicate frameTime) [] repeatTexLists)
                    ++
                    foldr ((++) . replicate frameTime) (repeat $ last endTexLists) endTexLists
-
     return textures
-

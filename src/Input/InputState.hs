@@ -14,9 +14,6 @@ module Input.InputState
      escKeyDown,
      translateMousePos) where
 
-import Unsafe.Coerce
-import Graphics.Rendering.OpenGL
-import Nxt.Graphics
 import Settings.DisplaySettings
 
 data KeysState = KeysState
@@ -38,19 +35,13 @@ data MousePos = MousePos
         mouseY  :: Int
     }
 
--- fromGLsizei
-fromGLsizei :: a -> Int
-fromGLsizei = unsafeCoerce
-
--- translateMousePos
-translateMousePos :: MousePos -> GLsizei -> GLsizei -> (Double, Double)
+translateMousePos :: MousePos -> Int -> Int -> (Double, Double)
 translateMousePos (MousePos x y) winW winH =
     let x' = fromIntegral x
-        sW' = fromGLdouble screenResWidth :: Double
-        wW' = fromIntegral (fromGLsizei winW)
+        sW' = screenResWidth
+        wW' = fromIntegral winW
         y' = fromIntegral y
-        sH' = fromGLdouble screenResHeight :: Double
-        wH' = fromIntegral (fromGLsizei winH)
-        in (x' * (sW' / wW'),
-            sH' - ((sH' - y') * (sH' / wH')))
-
+        sH' = screenResHeight
+        wH' = fromIntegral winH
+    in (x' * (sW' / wW'),
+        sH' - ((sH' - y') * (sH' / wH')))

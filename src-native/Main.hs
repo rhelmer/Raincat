@@ -9,23 +9,22 @@ import Settings.DisplaySettings as DisplaySettings
 import qualified Nxt.Graphics as NG
 import Data.IORef
 import Program.Program
+import Platform
 
 main :: IO ()
 main = do
-    NG.initWindow screenRes "Raincat"
+    let (w, h) = screenRes
+    initWindow w h "Raincat"
     NG.initGraphics screenResWidth screenResHeight
 
     worldState <- gameInit
     worldStateRef <- newIORef worldState
 
     displayCallback $= programDraw worldStateRef
-
-    keyboardMouseCallback $= Just (gameInput (keysStateRef worldState))
-    motionCallback $= Just (gameMotion (mousePosRef worldState))
-    passiveMotionCallback $= Just (gameMotion (mousePosRef worldState))
+    setupInput (keysStateRef worldState) (mousePosRef worldState)
 
     addTimerCallback 1 (programMain worldStateRef)
 
-    mainLoop
+    runMainLoop
 
     exitSuccess

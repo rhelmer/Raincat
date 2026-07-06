@@ -27,9 +27,17 @@ runhaskell Setup.lhs build
 runhaskell Setup.lhs install
 ```
 
-Compiling from Hackage with `cabal`:
+Or with Cabal:
 ```
-cabal install Raincat
+cabal build
+cabal run raincat
+```
+
+### WebAssembly (browser)
+See [wasm/README.md](wasm/README.md) for building and running the browser version:
+```
+./wasm/build.sh
+cd wasm/dist && python3 -m http.server 8000
 ```
 
 ### Starting the game (compiled)

@@ -2,7 +2,8 @@ module Game.GameGraphics
     (gameDraw) where
 
 import Data.Foldable (forM_)
-import Graphics.UI.GLUT as Glut
+import Platform
+import Nxt.Color
 import Data.IORef
 import World.World
 import Nxt.Graphics
@@ -32,16 +33,16 @@ gameDraw worldStateRef = do
     Nxt.Graphics.worldTransform 0.0 0.0
 
     -- draw background
-    Nxt.Graphics.drawTexture 0.0 0.0 (MainPanel.backgroundTexture (mainPanel worldState)) (1.0::GLdouble)
+    Nxt.Graphics.drawTexture 0.0 0.0 (MainPanel.backgroundTexture (mainPanel worldState)) 1.0
 
     Nxt.Graphics.worldTransform cameraX cameraY
     -- draw foreground
-    mapM_ (\((x, y), tex) -> Nxt.Graphics.drawTexture x y tex (1.0::GLdouble)) (levelBackgrounds $ levelData $ curLevel worldState)
+    mapM_ (\((x, y), tex) -> Nxt.Graphics.drawTexture x y tex 1.0) (levelBackgrounds $ levelData $ curLevel worldState)
 
     -- draw level end marker
     let endmarker = MainPanel.endMarker $ mainPanel worldState
         (endmarkerX, endmarkerY) = (rectX $ endMarkerRect endmarker, rectY $ endMarkerRect endmarker)
-    Nxt.Graphics.drawTexture endmarkerX endmarkerY (endMarkerTexture endmarker) (1.0::GLdouble)
+    Nxt.Graphics.drawTexture endmarkerX endmarkerY (endMarkerTexture endmarker) 1.0
 
     -- draw fire hydrants
     let firehydrants = MainPanel.fireHydrants $ mainPanel worldState
@@ -104,7 +105,7 @@ drawItems worldState = do
 
     let (cameraX, cameraY) = MainPanel.cameraPos (mainPanel worldState)
     mousePos <- readIORef (mousePosRef worldState)
-    Glut.Size winW winH <- Glut.get Glut.windowSize
+    (winW, winH) <- getWindowSize
     let (mousex, mousey) = translateMousePos mousePos winW winH
 
     let placingItem' = MainPanel.placingItem $ mainPanel worldState
@@ -120,8 +121,8 @@ drawPanels worldState = do
     -- item panel: item buttons, item constraints
     let itemList = itemButtonList (itemPanel worldState)
     mapM_ drawItemBut (init itemList)
-    mapM_ (\(ItemButton (x, y) _ _ _ count) -> Nxt.Graphics.drawString (fromInteger (round (60.0 + x))::GLfloat)
-                                                                       (fromInteger (round y)::GLfloat)
+    mapM_ (\(ItemButton (x, y) _ _ _ count) -> Nxt.Graphics.drawString (fromInteger (round (60.0 + x)))
+                                                                       (fromInteger (round y))
                                                                        (show count) (Color4 0.0 0.0 0.0 1.0)) (init itemList)
 
     -- item panel: go/stop button

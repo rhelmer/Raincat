@@ -30,7 +30,6 @@ module Cat.Cat
      updateCatAnim,
      updateCatItemDuration) where
 
-import Graphics.Rendering.OpenGL as GL
 import Nxt.Graphics
 import Nxt.Types
 import Settings.CatSettings as CatSettings
@@ -100,9 +99,9 @@ initCat initPos = do
 drawCat :: Cat -> IO ()
 -- the below pattern match is for a very crude hack for the post victory laser screen :(
 drawCat (Cat (540.0, 340.0) _ _ catTex _ _ _) =
-    Nxt.Graphics.drawTextureFlip 540.0 340.0 (head catTex) (1.0::GLdouble) False
+    Nxt.Graphics.drawTextureFlip 540.0 340.0 (head catTex) 1.0 False
 drawCat (Cat (catPosX, catPosY) _ catDir catTex _ _ _) =
-    Nxt.Graphics.drawTextureFlip (catPosX - (fromIntegral (textureWidth (head catTex)) / 2)) catPosY (head catTex) (1.0::GLdouble) fliped
+    Nxt.Graphics.drawTextureFlip (catPosX - (fromIntegral (textureWidth (head catTex)) / 2)) catPosY (head catTex) 1.0 fliped
     where fliped = case catDir of
                     DirLeft -> True
                     DirRight -> False

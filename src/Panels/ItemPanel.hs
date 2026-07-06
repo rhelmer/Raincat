@@ -10,7 +10,6 @@ module Panels.ItemPanel
      itemButtonList,
      goStopButton) where
 
-import Graphics.Rendering.OpenGL as GL
 import Nxt.Types
 import Nxt.Graphics
 import Items.Items
@@ -62,8 +61,8 @@ toggleGoStopButton btn = btn
 drawGoStopButton :: GoStopButton -> IO ()
 drawGoStopButton (GoStopButton state gsrect _ goTex stopTex) =
     case state of
-         GoState    -> Nxt.Graphics.drawTexture (rectX gsrect) (rectY gsrect) goTex (1.0::GLdouble)
-         StopState  -> Nxt.Graphics.drawTexture (rectX gsrect) (rectY gsrect) stopTex (1.0::GLdouble)
+         GoState    -> Nxt.Graphics.drawTexture (rectX gsrect) (rectY gsrect) goTex 1.0
+         StopState  -> Nxt.Graphics.drawTexture (rectX gsrect) (rectY gsrect) stopTex 1.0
 
 data ItemPanel = ItemPanel
     {

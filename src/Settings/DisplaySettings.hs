@@ -4,17 +4,14 @@ module Settings.DisplaySettings
      screenResHeight,
      refreshMS) where
 
-import Graphics.UI.GLUT
+screenRes :: (Int, Int)
+screenRes = (truncate screenResWidth, truncate screenResHeight)
 
-screenRes :: Size
-screenRes = Size (truncate screenResWidth) (truncate screenResHeight)
-
-screenResWidth :: GLdouble
+screenResWidth :: Double
 screenResWidth = 1024.0
 
-screenResHeight :: GLdouble
+screenResHeight :: Double
 screenResHeight = 768.0
 
 refreshMS :: Int
 refreshMS = 16
-

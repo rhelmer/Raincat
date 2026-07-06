@@ -13,7 +13,7 @@ module World.World
      loadLevel,
      loadLevelBackgrounds) where
 
-import qualified Graphics.UI.GLUT as Glut
+import Platform
 import Data.IORef
 import Input.InputState as InputState
 import Panels.MainPanel hiding (itemList)
@@ -45,7 +45,7 @@ data WorldState = WorldState
 updateMessagePanel :: WorldState -> IO MessagePanel
 updateMessagePanel worldState = do
     mousePos <- readIORef (mousePosRef worldState)
-    Glut.Size winW winH <- Glut.get Glut.windowSize
+    (winW, winH) <- getWindowSize
     let (mousex, mousey) = translateMousePos mousePos winW winH
     let mousePos' = MousePos (floor mousex) (floor mousey)
     let itemList = itemButtonList (itemPanel worldState)
@@ -58,7 +58,7 @@ updateMessagePanel worldState = do
 updateItem :: WorldState -> IO Item
 updateItem worldState = do
     mousePos <- readIORef (mousePosRef worldState)
-    Glut.Size winW winH <- Glut.get Glut.windowSize
+    (winW, winH) <- getWindowSize
     let (mousex, mousey) = translateMousePos mousePos winW winH
     let mousePos' = MousePos (floor mousex) (floor mousey)
     let itemList = itemButtonList (itemPanel worldState)

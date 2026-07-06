@@ -2,7 +2,7 @@ module Menu.PostVictory
     (postVictoryMain,
      postVictoryDraw) where
 
-import Graphics.UI.GLUT hiding (get)
+import Platform
 import Data.IORef
 import Data.Time.Clock
 import World.World
@@ -36,7 +36,7 @@ postVictoryMain worldStateRef mainCallback = do
 
     writeIORef worldStateRef (worldState {gameState = gameState', mainPanel = mainpanel {cat = cat'}})
 
-    postRedisplay Nothing
+    postRedisplay
     endTime <- getCurrentTime
 
     let timeDiff = truncate (1000 * diffUTCTime endTime startTime)

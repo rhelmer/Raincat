@@ -16,11 +16,11 @@ module Level.Level
      openLevel) where
 
 import Nxt.Types
-import System.IO
 import qualified Control.Exception as CE
 import qualified Error.Error as E
 import Settings.DisplaySettings
-import Nxt.Graphics hiding (end)
+import Platform.Types
+import Platform (readTextFile)
 import Control.Arrow (second)
 
 data LevelData = LevelData
@@ -53,29 +53,39 @@ readDouble' = read
 -- openLevel
 openLevel :: String -> IO Level
 openLevel file = do
-    inh <- openFile file ReadMode
-    level <- parseLevel inh
-    hClose inh
-    return level
+    contents <- readTextFile file
+    let lines' = lines contents
+    return (parseLevelLines lines')
 
--- parseLevel
-parseLevel :: Handle -> IO Level
-parseLevel inh = do
-    levelDimensionS <- hGetLine inh
+parseLevelLines :: [String] -> Level
+parseLevelLines (levelDimensionS:itemCountsS:numObjectS:shapeLines) =
     let levelDimension = map readInt' (words levelDimensionS)
+        itemCountsList = map readInt' (words itemCountsS)
+        numObject = readInt' numObjectS
+        dummyData = LevelData (Rect 0 0 0 0) (Rect 0 0 0 0) [] [] [] [] [] []
+        levelDataT = transformCoord (parseShapeLines numObject shapeLines dummyData)
+    in Level (head levelDimension) (last levelDimension) itemCountsList levelDataT
+parseLevelLines _ = CE.throw (E.BadLevelData "incomplete level file")
 
-    itemCountsS <- hGetLine inh
-    let itemCountsList = map readInt' (words itemCountsS)
-        --itemCounts = initItemCount itemCountsList
-
-    numObjectS <- hGetLine inh
-    let numObject = readInt' numObjectS
-    let dummyData = LevelData (Rect 0 0 0 0) (Rect 0 0 0 0) [] [] [] [] [] []
-    lvlData <- parseShape numObject inh dummyData
-    let levelDataT = transformCoord lvlData
-    let level = Level (head levelDimension) (last levelDimension) itemCountsList levelDataT
-
-    return level
+parseShapeLines :: Int -> [String] -> LevelData -> LevelData
+parseShapeLines 0 _ leveldata = leveldata
+parseShapeLines _ [] leveldata = leveldata
+parseShapeLines numShapes (coordS:rest) (leveldata@(LevelData _ _ fireHydrantsL fireHydrantsR puddles rects polys _)) =
+    let toks = words coordS
+        coord = map readDouble' (tail toks)
+        verts = parseVerts coord
+        poly = Poly (length verts) verts
+        obj = head toks
+        newLevelData = case obj of
+                         "rectangle"        -> leveldata {levelRects = parseRect coord : rects}
+                         "cat"              -> leveldata {levelCat = parseRect coord}
+                         "end"              -> leveldata {levelEnd = parseRect coord}
+                         "firehydrantLeft"  -> leveldata {levelFireHydrantsL = parseRect coord : fireHydrantsL}
+                         "firehydrantRight" -> leveldata {levelFireHydrantsR = parseRect coord : fireHydrantsR}
+                         "puddle"           -> leveldata {levelPuddles = parseRect coord : puddles}
+                         "polygon"          -> leveldata {levelPolys = poly : polys}
+                         _                  -> CE.throw (E.BadLevelData obj)
+    in parseShapeLines (numShapes - 1) rest newLevelData
 
 -- transform coordinates from using top left as (0,0) to bottom left as (0,0)
 transformCoord :: LevelData -> LevelData
@@ -85,31 +95,6 @@ transformCoord (LevelData end cat fireHydrantsL fireHydrantsR puddles rects poly
                                           in Rect rx (sh' - ry) rw (-rh)
           transformP (Poly polyS polyVs) = let sh' = fromGLdouble screenResHeight
                                            in Poly polyS (map (second (sh' -)) polyVs)
-
--- parseShape
-parseShape :: Int -> Handle -> LevelData -> IO LevelData
-parseShape numShapes inh (leveldata@(LevelData _ _ fireHydrantsL fireHydrantsR puddles rects polys _)) = do
-    ineof <- hIsEOF inh
-    if ineof || numShapes <= 0
-      then return leveldata
-      else
-        do
-            coordS <- hGetLine inh
-            let toks = words coordS
-            let coord = map readDouble' (tail $ words coordS)
-            let verts = parseVerts coord
-            let poly = Poly (length verts) verts
-            let obj = head toks
-            let newLevelData = case obj of
-                                 "rectangle"        -> leveldata {levelRects = parseRect coord : rects}
-                                 "cat"              -> leveldata {levelCat = parseRect coord}
-                                 "end"              -> leveldata {levelEnd = parseRect coord}
-                                 "firehydrantLeft"  -> leveldata {levelFireHydrantsL = parseRect coord : fireHydrantsL}
-                                 "firehydrantRight" -> leveldata {levelFireHydrantsR = parseRect coord : fireHydrantsR}
-                                 "puddle"           -> leveldata {levelPuddles = parseRect coord : puddles}
-                                 "polygon"          -> leveldata {levelPolys = poly : polys}
-                                 _                  -> CE.throw (E.BadLevelData obj)
-            parseShape (numShapes-1) inh newLevelData
 
 -- parseVerts
 parseVerts :: [Double] -> [Vector2d]
