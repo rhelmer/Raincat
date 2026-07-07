@@ -57,16 +57,19 @@ openLevel file = do
     let lines' = lines contents
     return (parseLevelLines lines')
 
+-- parseLevel
 parseLevelLines :: [String] -> Level
 parseLevelLines (levelDimensionS:itemCountsS:numObjectS:shapeLines) =
     let levelDimension = map readInt' (words levelDimensionS)
         itemCountsList = map readInt' (words itemCountsS)
+        --itemCounts = initItemCount itemCountsList
         numObject = readInt' numObjectS
         dummyData = LevelData (Rect 0 0 0 0) (Rect 0 0 0 0) [] [] [] [] [] []
         levelDataT = transformCoord (parseShapeLines numObject shapeLines dummyData)
     in Level (head levelDimension) (last levelDimension) itemCountsList levelDataT
 parseLevelLines _ = CE.throw (E.BadLevelData "incomplete level file")
 
+-- parseShape
 parseShapeLines :: Int -> [String] -> LevelData -> LevelData
 parseShapeLines 0 _ leveldata = leveldata
 parseShapeLines _ [] leveldata = leveldata

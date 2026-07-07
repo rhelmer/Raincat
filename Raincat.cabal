@@ -13,6 +13,8 @@ synopsis:               A puzzle game written in Haskell with a cat in lead role
 description:            Project Raincat is a game developed by Carnegie Mellon students
                         through GCS during the Fall 2008 semester. Raincat features game
                         play inspired from classics Lemmings and The Incredible Machine.
+                        The project proved to be an excellent learning experience for
+                        the programmers. Everything is programmed in Haskell.
 
 category:               Game
 author:                 Garrick Chin, Susan Lin, SooHyun Jang, Anthony Maurice, William Wang,
@@ -109,17 +111,21 @@ executable raincat
     else
         hs-source-dirs: src, src-native
         build-depends:
-            base ^>= 4.14 || ^>= 4.15 || ^>= 4.16 || ^>= 4.17 || ^>= 4.18 || ^>= 4.19
-              || ^>= 4.20 || ^>= 4.21 || ^>= 4.22,
-            containers ^>= 0.6 || ^>= 0.7 || ^>= 0.8,
-            mtl ^>= 2.2 || ^>= 2.3,
-            random ^>= 1.2,
-            time ^>= 1.9 || ^>= 1.10 || ^>= 1.11 || ^>= 1.12 || ^>= 1.13 || ^>= 1.14 || ^>= 1.15,
-            GLUT ^>= 2.7,
-            OpenGL ^>= 3.0,
-            sdl2 ^>= 2.5,
-            sdl2-image ^>= 2.1,
-            sdl2-mixer ^>= 1.2
+                        -- Specifying ghc-8.10 dependencies as a lower
+                        -- bound. Chances are high that older and newer
+                        -- dependencies will Just Work.
+                        base ^>= 4.14 || ^>= 4.15 || ^>= 4.16 || ^>= 4.17 || ^>= 4.18 || ^>= 4.19
+                          || ^>= 4.20 || ^>= 4.21 || ^>= 4.22,
+                        containers ^>= 0.6 || ^>= 0.7 || ^>= 0.8,
+                        mtl ^>= 2.2 || ^>= 2.3,
+                        random ^>= 1.2,
+                        time ^>= 1.9 || ^>= 1.10 || ^>= 1.11 || ^>= 1.12 || ^>= 1.13 || ^>= 1.14 || ^>= 1.15,
+                        -- non-ghc packages:
+                        GLUT ^>= 2.7,
+                        OpenGL ^>= 3.0,
+                        sdl2 ^>= 2.5,
+                        sdl2-image ^>= 2.1,
+                        sdl2-mixer ^>= 1.2
         autogen-modules: Paths_Raincat
         other-modules:
             Game.GameInput

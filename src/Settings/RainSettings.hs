@@ -17,6 +17,7 @@ rainHeight = 20.0
 rainFallSpeed :: Double
 rainFallSpeed = 20.0
 
+-- probability is 1/rainSpawnChance, 60 times a second
 rainSpawnChance :: Int
 rainSpawnChance = 25
 

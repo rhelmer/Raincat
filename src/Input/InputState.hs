@@ -36,6 +36,7 @@ data MousePos = MousePos
         mouseY  :: Int
     }
 
+-- translateMousePos
 translateMousePos :: MousePos -> Int -> Int -> (Double, Double)
 translateMousePos (MousePos x y) winW winH =
     let x' = fromIntegral x

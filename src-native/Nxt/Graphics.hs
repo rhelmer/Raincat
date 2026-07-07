@@ -32,6 +32,7 @@ import qualified Nxt.Color as NxtColor
 import Platform.Types (fromGLdouble, toGLdouble)
 import Unsafe.Coerce
 
+-- initWindow
 initWindow :: (Int, Int) -> String -> IO ()
 initWindow (w, h) windowTitle = do
     _ <- getArgsAndInitialize
@@ -40,6 +41,7 @@ initWindow (w, h) windowTitle = do
     _ <- createWindow windowTitle
     return ()
 
+-- initGraphics
 initGraphics :: Double -> Double -> IO ()
 initGraphics screenResWidth screenResHeight = do
     blend $= Enabled
@@ -53,15 +55,18 @@ initGraphics screenResWidth screenResHeight = do
 
     return ()
 
+-- begin
 begin :: IO ()
 begin =
     clear [ColorBuffer, DepthBuffer]
 
+-- end
 end :: IO ()
 end = do
     swapBuffers
     flush
 
+-- loadTexture (only specified to load PNGs)
 loadTexture :: String -> IO Nxt.Types.Texture
 loadTexture textureFilePath = do
     surface <- SDLImage.load textureFilePath
@@ -95,14 +100,17 @@ loadTexture textureFilePath = do
 loadTextures :: [String] -> IO [Nxt.Types.Texture]
 loadTextures = mapM loadTexture
 
+-- freeTexture
 freeTexture :: Nxt.Types.Texture -> IO ()
 freeTexture tex =
     deleteObjectNames [TextureObject (fromIntegral (textureHandle tex) :: GLuint)]
 
+-- drawTexture
 drawTexture :: Double -> Double -> Nxt.Types.Texture -> Double -> IO ()
 drawTexture x y tex alpha =
     drawTextureFlip x y tex alpha False
 
+-- drawTextureFlip
 drawTextureFlip :: Double -> Double -> Nxt.Types.Texture -> Double -> Bool -> IO ()
 drawTextureFlip x y tex alpha fliped = do
     texture Texture2D $= Enabled
@@ -128,6 +136,7 @@ drawTextureFlip x y tex alpha fliped = do
 
     texture Texture2D $= Disabled
 
+-- drawString (using Helvetica 12pt font)
 drawString :: Float -> Float -> String -> NxtColor.Color4 Float -> IO ()
 drawString x y string col = do
     color (Color4 (c1::GLfloat) c2 c3 c4)
@@ -135,6 +144,7 @@ drawString x y string col = do
     renderString Helvetica12 string
   where NxtColor.Color4 c1 c2 c3 c4 = col
 
+-- drawRect
 drawRect :: Nxt.Types.Rect -> NxtColor.Color4 Double -> IO ()
 drawRect (Rect rectX rectY rectWidth rectHeight) rectColor = do
     let rX = toGLdouble rectX
@@ -152,6 +162,7 @@ drawRect (Rect rectX rectY rectWidth rectHeight) rectColor = do
   where toGLColor :: NxtColor.Color4 Double -> Color4 GLdouble
         toGLColor (NxtColor.Color4 r g b a) = Color4 (unsafeCoerce r) (unsafeCoerce g) (unsafeCoerce b) (unsafeCoerce a)
 
+-- drawPoly
 drawPoly :: Nxt.Types.Poly -> NxtColor.Color4 Double -> IO ()
 drawPoly (Poly _ points) polyColor = do
     let polyVerts = map (\(x,y) -> Vertex3 (toGLdouble x) (toGLdouble y) (0.0::GLdouble)) points
@@ -162,6 +173,7 @@ drawPoly (Poly _ points) polyColor = do
   where toGLColor :: NxtColor.Color4 Double -> Color4 GLdouble
         toGLColor (NxtColor.Color4 r g b a) = Color4 (unsafeCoerce r) (unsafeCoerce g) (unsafeCoerce b) (unsafeCoerce a)
 
+-- worldTransform
 worldTransform :: Double -> Double -> IO ()
 worldTransform worldX worldY = do
     loadIdentity
@@ -173,12 +185,14 @@ clipGameViewport = return ()
 unclipViewport :: IO ()
 unclipViewport = return ()
 
+-- cycleTextures
 cycleTextures :: String -> Int -> Int -> IO [Nxt.Types.Texture]
 cycleTextures filePath frames frameTime = do
     texLists <- mapM (\n -> Nxt.Graphics.loadTexture (filePath ++ show n ++ ".png")) [1..frames]
     let textures = cycle $ foldr ((++) . replicate frameTime) [] texLists
     return textures
 
+-- cycleTextures2
 cycleTextures2 :: String -> Int -> Int -> Int -> IO [Nxt.Types.Texture]
 cycleTextures2 filePath frames lastFrame frameTime = do
     texLists <- mapM (\n -> Nxt.Graphics.loadTexture (filePath ++ show n ++ ".png")) [1..frames]
@@ -186,6 +200,7 @@ cycleTextures2 filePath frames lastFrame frameTime = do
     let textures = foldr ((++) . replicate frameTime) (repeat texLists2) texLists
     return textures
 
+-- repeatTexturesN
 repeatTexturesN :: String -> Int -> Int -> Int -> Int -> Int -> Int -> IO [Nxt.Types.Texture]
 repeatTexturesN filePath frames startRepeat endRepeat nRepeats lastFrame frameTime = do
     texLists <- mapM (\n -> Nxt.Graphics.loadTexture (filePath ++ show n ++ ".png")) [1..frames]

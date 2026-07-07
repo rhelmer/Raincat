@@ -8,6 +8,7 @@ import qualified SDL.Mixer
 
 type Music = SDL.Mixer.Music
 
+-- initAudio
 initAudio :: IO ()
 initAudio =
     let audio = SDL.Mixer.Audio
@@ -16,9 +17,11 @@ initAudio =
           , SDL.Mixer.audioOutput = SDL.Mixer.Stereo }
     in SDL.Mixer.openAudio audio 4096
 
+-- loadMusic
 loadMusic :: String -> IO Music
 loadMusic = SDL.Mixer.load
 
+-- playMusic
 playMusic :: Music -> IO ()
 playMusic m = do
     SDL.Mixer.setMusicVolume 50
