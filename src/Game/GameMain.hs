@@ -14,8 +14,8 @@ import Input.InputState as InputState
 import Panels.MainPanel
 -- import qualified Panels.MainPanel as MainPanel
 import Panels.ItemPanel
-import Settings.WorldSettings as WorldSettings
-import Settings.DisplaySettings as DisplaySettings
+import Settings.WorldSettings (gravity, maxWorldX)
+import Settings.DisplaySettings (refreshMS)
 import Settings.CatSettings as CatSettings
 import Data.Time.Clock
 import Cat.Cat
@@ -26,6 +26,7 @@ import Level.FireHydrant
 import Level.EndMarker
 import Game.GameState
 import Nxt.Graphics
+import Camera.Camera
 
 -- gameMain
 gameMain :: IORef WorldState -> (IORef WorldState -> IO ()) -> IO ()
@@ -47,28 +48,7 @@ gameMain worldStateRef mainCallback = do
     (winW, winH) <- getWindowSize
     let (mousex, mousey) = translateMousePos mousePos' winW winH
 
-    -- update camera pos
-    let (cameraX, cameraY) = cameraPos $ mainPanel worldState
-        cameraX' 
-          | leftKeyDown keys' && cameraX < 0.0 =
-            cameraX + WorldSettings.cameraSpeed
-          | rightKeyDown keys' &&
-             cameraX >
-               (-(fromIntegral $ levelWidth lvl :: Double)) +
-                 fromGLdouble screenResWidth
-                  = cameraX - WorldSettings.cameraSpeed
-          | otherwise = cameraX
-        cameraY' 
-           | upKeyDown keys' && cameraY > 0.0 =
-             cameraY - WorldSettings.cameraSpeed
-           | downKeyDown keys' &&
-               cameraY <
-                 (fromIntegral $ levelHeight lvl :: Double) -
-                   fromGLdouble screenResHeight
-             = cameraY + WorldSettings.cameraSpeed
-           | otherwise = cameraY
-    -- update rain
-    rain' <- updateRain worldState
+    let introActiveNow = cameraIntroActive (cameraPhase worldState)
 
     -- update go/stop state
     let goStopState' = if catItemName c == "Hurt" && (catItemDuration c == Just 1)
@@ -78,15 +58,26 @@ gameMain worldStateRef mainCallback = do
 
     -- update go/stop button
     let goStopBtn = updateGoStopButton (goStopButton $ itemPanel worldState)
-        goStopBtn' = if pointInRect (mousex, mousey) (goStopButtonRect goStopBtn) && lMouseDown keys'
-                        then toggleGoStopButton goStopBtn
-                        else goStopBtn {goStopState = goStopState'}
+        goStopBtn' = if introActiveNow
+                        then goStopBtn {goStopState = goStopState'}
+                        else if pointInRect (mousex, mousey) (goStopButtonRect goStopBtn) && lMouseDown keys'
+                                then toggleGoStopButton goStopBtn
+                                else goStopBtn {goStopState = goStopState'}
+        effectiveGoStop = goStopState goStopBtn'
 
-    let (cat', itemL) = updateCatAndItems goStopState' mainpanel keys' (cameraX', cameraY') (mousex, mousey) lvlData
+    -- update camera pos
+    let (cameraX, cameraY) = cameraPos $ mainPanel worldState
+        ((cameraX', cameraY'), cameraPhase') =
+            updateCamera (cameraPhase worldState) lvl lvlData (cat mainpanel)
+                         effectiveGoStop keys' (cameraX, cameraY)
+        introActive = cameraIntroActive cameraPhase'
+        itemGoStop = if introActive then StopState else effectiveGoStop
+    -- update rain
+    rain' <- updateRain worldState
+
+    let (cat', itemL) = updateCatAndItems effectiveGoStop mainpanel keys' (cameraX', cameraY') (mousex, mousey) lvlData
         catUsedItems = itemList mainpanel \\ itemL
-
-    -- update items
-    (item', (itemList', corkList', tarpList'), placedItem, placingItem', erasedItems) <- updateItemList goStopState' worldState keys' (mousex, mousey) (cameraX', cameraY') itemL
+    (item', (itemList', corkList', tarpList'), placedItem, placingItem', erasedItems) <- updateItemList itemGoStop worldState keys' (mousex, mousey) (cameraX', cameraY') itemL
 
     -- update item constraints
     let itemButList = itemButtonList $ itemPanel worldState
@@ -133,7 +124,7 @@ gameMain worldStateRef mainCallback = do
                                             else fh:fhList)
                           [] (fireHydrants $ mainPanel worldState)
                else fireHydrants $ mainPanel worldState
-    let fireHydrants' = updateFireHydrants goStopState' cat' worldState
+    let fireHydrants' = updateFireHydrants effectiveGoStop cat' worldState
 
     -- update game state (menu, post victory)
     let gameState' 
@@ -151,7 +142,7 @@ gameMain worldStateRef mainCallback = do
 
     -- update world
     -- let lvl = curLevel worldState
-    writeIORef worldStateRef (worldState {gameState = gameState', keysStateRef = keysRef', mousePosRef = mousePosRef', mainPanel = mainPanel', itemPanel = itemPanel', messagePanel = messagePanel'})
+    writeIORef worldStateRef (worldState {gameState = gameState', keysStateRef = keysRef', mousePosRef = mousePosRef', mainPanel = mainPanel', itemPanel = itemPanel', messagePanel = messagePanel', cameraPhase = cameraPhase'})
 
     postRedisplay
     endTime <- getCurrentTime

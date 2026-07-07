@@ -8,6 +8,7 @@ module World.World
      itemPanel,
      messagePanel,
      menuTextures,
+     cameraPhase,
      updateMessagePanel,
      updateItem,
      loadLevel,
@@ -28,6 +29,7 @@ import Nxt.Types
 import Cat.Cat
 import Nxt.Graphics
 import Settings.Path
+import Camera.Camera
 
 data WorldState = WorldState
     {
@@ -38,7 +40,8 @@ data WorldState = WorldState
         mainPanel       :: MainPanel,
         itemPanel       :: ItemPanel,
         messagePanel    :: MessagePanel,
-        menuTextures    :: (Nxt.Types.Texture, Nxt.Types.Texture)
+        menuTextures    :: (Nxt.Types.Texture, Nxt.Types.Texture),
+        cameraPhase     :: CameraPhase
     }
 
 -- updateMessagePanel
@@ -107,7 +110,7 @@ loadLevel worldState levelPath = do
         itemPanel' = (itemPanel worldState) {itemButtonList = itemButtonList', goStopButton = goStopBtn {goStopState = GoState}}
 
     return (worldState {curLevel = lvl, mainPanel = mainPanel', itemPanel = itemPanel',
-                        gameState = GameRunningState})
+                        gameState = GameRunningState, cameraPhase = startCameraIntro})
 
 -- loadLevelBackgrounds (NO TIME TO IMPLEMENT THIS IN FILE FORMAT PROPERLY!)
 loadLevelBackgrounds :: String -> Level -> IO [(Vector2d, Nxt.Types.Texture)]

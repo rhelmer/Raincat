@@ -55,6 +55,7 @@ common shared-modules
     ghc-options:        -Wall
     other-modules:
                         Cat.Cat
+                        Camera.Camera
                         Error.Error
                         Game.GameGraphics
                         Game.GameInit
@@ -77,6 +78,7 @@ common shared-modules
                         Program.Program
                         Rain.Rain
                         Settings.CatSettings
+                        Settings.CameraSettings
                         Settings.DisplaySettings
                         Settings.RainSettings
                         Settings.UISettings

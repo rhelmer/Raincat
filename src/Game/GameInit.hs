@@ -19,6 +19,7 @@ import Level.EndMarker
 import Level.FireHydrant
 import Game.GameState
 import Settings.Path
+import Camera.Camera
 
 -- gameInit
 gameInit :: IO WorldState
@@ -67,7 +68,7 @@ gameInit = do
         , dataPath ++ "/data/menu/how-to.png"
         ]
 
-    return (WorldState MainMenuState keys mousePos lvl mainPanel itemPanel messagePanel (menuTex, howtoTex))
+    return (WorldState MainMenuState keys mousePos lvl mainPanel itemPanel messagePanel (menuTex, howtoTex) startCameraIntro)
 
 -- initItemPanel
 initItemPanel :: IO ItemPanel
