@@ -68,3 +68,17 @@ Native desktop builds are unchanged:
 cabal build
 cabal run raincat
 ```
+
+## Deploy (Cloudflare Pages)
+
+Production URL: https://raincat-web.pages.dev/
+
+Custom domain (pending DNS): https://raincat-web.moonfroggy.com/
+
+```bash
+./wasm/build.sh
+wrangler pages deploy wasm/dist --project-name=raincat-web --branch=master
+```
+
+If the custom domain does not resolve, add a proxied CNAME in the `moonfroggy.com`
+zone: `raincat-web` → `raincat-web.pages.dev`.

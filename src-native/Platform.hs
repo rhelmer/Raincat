@@ -5,7 +5,10 @@ module Platform
      initWindow,
      runMainLoop,
      setupInput,
-     readTextFile) where
+     pollInput,
+     clearClickState,
+     readTextFile,
+     loadingComplete) where
 
 import Graphics.UI.GLUT
 import Data.IORef
@@ -42,3 +45,14 @@ setupInput keysRef mouseRef = do
 
 readTextFile :: FilePath -> IO String
 readTextFile = readFile
+
+loadingComplete :: IO ()
+loadingComplete = return ()
+
+pollInput :: IORef InputState.MousePos -> IO ()
+pollInput _ = return ()
+
+clearClickState :: IORef InputState.KeysState -> IO ()
+clearClickState keysRef = do
+    keysState <- readIORef keysRef
+    writeIORef keysRef (keysState {InputState.lMouseDown = False, InputState.lMousePrevDown = False})

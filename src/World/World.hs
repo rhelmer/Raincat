@@ -133,35 +133,35 @@ loadLevelBackgrounds levelPath _ = do
                     _                                        -> []
 
     lvlBgs <- case drop (length dataPath) levelPath of
-                 "/data/levels/water1/water1.lvl"        -> sequence [Nxt.Graphics.loadTexture (dataPath ++ "/data/levels/water1/water1_0_0.png"),
-                                                                         Nxt.Graphics.loadTexture (dataPath ++ "/data/levels/water1/water1_1_0.png")]
-                 "/data/levels/movement1/movement1.lvl"  -> sequence [Nxt.Graphics.loadTexture (dataPath ++ "/data/levels/movement1/movement1_0_0.png"),
-                                                                         Nxt.Graphics.loadTexture (dataPath ++ "/data/levels/movement1/movement1_1_0.png"),
-                                                                         Nxt.Graphics.loadTexture (dataPath ++ "/data/levels/movement1/movement1_2_0.png")]
-                 "/data/levels/water2/water2.lvl"        -> sequence [Nxt.Graphics.loadTexture (dataPath ++ "/data/levels/water2/water2_0_0.png"),
-                                                                         Nxt.Graphics.loadTexture (dataPath ++ "/data/levels/water2/water2_1_0.png")]
-                 "/data/levels/movement2/movement2.lvl"  -> sequence [Nxt.Graphics.loadTexture (dataPath ++ "/data/levels/movement2/movement2_0_0.png"),
-                                                                         Nxt.Graphics.loadTexture (dataPath ++ "/data/levels/movement2/movement2_1_0.png")]
-                 "/data/levels/pool/pool.lvl"            -> sequence [Nxt.Graphics.loadTexture (dataPath ++ "/data/levels/pool/pool_0_0.png"),
-                                                                         Nxt.Graphics.loadTexture (dataPath ++ "/data/levels/pool/pool_1_0.png")]
-                 "/data/levels/rift/rift.lvl"            -> sequence [Nxt.Graphics.loadTexture (dataPath ++ "/data/levels/rift/rift_0_0.png"),
-                                                                         Nxt.Graphics.loadTexture (dataPath ++ "/data/levels/rift/rift_1_0.png"),
-                                                                         Nxt.Graphics.loadTexture (dataPath ++ "/data/levels/rift/rift_0_1.png"),
-                                                                         Nxt.Graphics.loadTexture (dataPath ++ "/data/levels/rift/rift_1_1.png")]
-                 "/data/levels/skyline/skyline.lvl"      -> sequence [Nxt.Graphics.loadTexture (dataPath ++ "/data/levels/skyline/skyline_0_0.png"),
-                                                                         Nxt.Graphics.loadTexture (dataPath ++ "/data/levels/skyline/skyline_1_0.png"),
-                                                                         Nxt.Graphics.loadTexture (dataPath ++ "/data/levels/skyline/skyline_2_0.png"),
-                                                                         Nxt.Graphics.loadTexture (dataPath ++ "/data/levels/skyline/skyline_0_1.png"),
-                                                                         Nxt.Graphics.loadTexture (dataPath ++ "/data/levels/skyline/skyline_1_1.png"),
-                                                                         Nxt.Graphics.loadTexture (dataPath ++ "/data/levels/skyline/skyline_2_1.png")]
-                 "/data/levels/river/river.lvl"          -> sequence [Nxt.Graphics.loadTexture (dataPath ++ "/data/levels/river/river_0_0.png"),
-                                                                         Nxt.Graphics.loadTexture (dataPath ++ "/data/levels/river/river_1_0.png"),
-                                                                         Nxt.Graphics.loadTexture (dataPath ++ "/data/levels/river/river_2_0.png")]
-                 "/data/levels/pinball/pinball.lvl"      -> sequence [Nxt.Graphics.loadTexture (dataPath ++ "/data/levels/pinball/pinball_0_0.png"),
-                                                                         Nxt.Graphics.loadTexture (dataPath ++ "/data/levels/pinball/pinball_1_0.png")]
+                 "/data/levels/water1/water1.lvl"        -> Nxt.Graphics.loadTextures [dataPath ++ "/data/levels/water1/water1_0_0.png",
+                                                                                          dataPath ++ "/data/levels/water1/water1_1_0.png"]
+                 "/data/levels/movement1/movement1.lvl"  -> Nxt.Graphics.loadTextures [dataPath ++ "/data/levels/movement1/movement1_0_0.png",
+                                                                                          dataPath ++ "/data/levels/movement1/movement1_1_0.png",
+                                                                                          dataPath ++ "/data/levels/movement1/movement1_2_0.png"]
+                 "/data/levels/water2/water2.lvl"        -> Nxt.Graphics.loadTextures [dataPath ++ "/data/levels/water2/water2_0_0.png",
+                                                                                          dataPath ++ "/data/levels/water2/water2_1_0.png"]
+                 "/data/levels/movement2/movement2.lvl"  -> Nxt.Graphics.loadTextures [dataPath ++ "/data/levels/movement2/movement2_0_0.png",
+                                                                                          dataPath ++ "/data/levels/movement2/movement2_1_0.png"]
+                 "/data/levels/pool/pool.lvl"            -> Nxt.Graphics.loadTextures [dataPath ++ "/data/levels/pool/pool_0_0.png",
+                                                                                          dataPath ++ "/data/levels/pool/pool_1_0.png"]
+                 "/data/levels/rift/rift.lvl"            -> Nxt.Graphics.loadTextures [dataPath ++ "/data/levels/rift/rift_0_0.png",
+                                                                                          dataPath ++ "/data/levels/rift/rift_1_0.png",
+                                                                                          dataPath ++ "/data/levels/rift/rift_0_1.png",
+                                                                                          dataPath ++ "/data/levels/rift/rift_1_1.png"]
+                 "/data/levels/skyline/skyline.lvl"      -> Nxt.Graphics.loadTextures [dataPath ++ "/data/levels/skyline/skyline_0_0.png",
+                                                                                          dataPath ++ "/data/levels/skyline/skyline_1_0.png",
+                                                                                          dataPath ++ "/data/levels/skyline/skyline_2_0.png",
+                                                                                          dataPath ++ "/data/levels/skyline/skyline_0_1.png",
+                                                                                          dataPath ++ "/data/levels/skyline/skyline_1_1.png",
+                                                                                          dataPath ++ "/data/levels/skyline/skyline_2_1.png"]
+                 "/data/levels/river/river.lvl"          -> Nxt.Graphics.loadTextures [dataPath ++ "/data/levels/river/river_0_0.png",
+                                                                                          dataPath ++ "/data/levels/river/river_1_0.png",
+                                                                                          dataPath ++ "/data/levels/river/river_2_0.png"]
+                 "/data/levels/pinball/pinball.lvl"      -> Nxt.Graphics.loadTextures [dataPath ++ "/data/levels/pinball/pinball_0_0.png",
+                                                                                          dataPath ++ "/data/levels/pinball/pinball_1_0.png"]
                  -- HACK FIX:This is warning fix and might be usefull if variable levels count can be used.
                  -- Image unknown.png doesn't exist, so exeption will be raised.
-                 _                                       -> sequence [Nxt.Graphics.loadTexture (dataPath ++ "/data/levels/unknown_level/unknown.png")]
+                 _                                       -> Nxt.Graphics.loadTextures [dataPath ++ "/data/levels/unknown_level/unknown.png"]
 
     return (zip lvlPos lvlBgs)
 

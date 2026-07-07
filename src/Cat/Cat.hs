@@ -32,6 +32,8 @@ module Cat.Cat
 
 import Nxt.Graphics
 import Nxt.Types
+import Data.List (nub)
+import qualified Data.Map.Strict as Map
 import Settings.CatSettings as CatSettings
 import Settings.Path
 
@@ -65,27 +67,82 @@ data Cat = Cat
     }
 
 -- initCatAnimations
+framePaths :: String -> Int -> [String]
+framePaths prefix n = [prefix ++ show i ++ ".png" | i <- [1..n]]
+
+cycleFrom :: Map.Map String Nxt.Types.Texture -> String -> Int -> Int -> [Nxt.Types.Texture]
+cycleFrom m prefix frames frameTime =
+    let texLists = [m Map.! (prefix ++ show n ++ ".png") | n <- [1..frames]]
+    in cycle $ foldr ((++) . replicate frameTime) [] texLists
+
+cycleFrom2 :: Map.Map String Nxt.Types.Texture -> String -> Int -> Int -> Int -> [Nxt.Types.Texture]
+cycleFrom2 m prefix frames lastFrame frameTime =
+    let texLists = [m Map.! (prefix ++ show n ++ ".png") | n <- [1..frames]]
+        texLast = m Map.! (prefix ++ show lastFrame ++ ".png")
+    in foldr ((++) . replicate frameTime) (repeat texLast) texLists
+
+repeatFromN :: Map.Map String Nxt.Types.Texture -> String -> Int -> Int -> Int -> Int -> Int -> Int -> [Nxt.Types.Texture]
+repeatFromN m filePath frames startRepeat endRepeat nRepeats lastFrame frameTime =
+    let lookupTex n = m Map.! (filePath ++ show n ++ ".png")
+        texLists = map lookupTex [1..frames]
+        repeatTexLists = map lookupTex [startRepeat..endRepeat]
+        endTexLists = map lookupTex [(endRepeat + 1)..lastFrame]
+    in replicate 60 (last endTexLists)
+       ++ foldr ((++) . replicate frameTime) [] texLists
+       ++ take (nRepeats * frameTime * (endRepeat - startRepeat)) (cycle $ foldr ((++) . replicate frameTime) [] repeatTexLists)
+       ++ foldr ((++) . replicate frameTime) (repeat $ last endTexLists) endTexLists
+
 initCatAnimations :: IO CatAnimations
 initCatAnimations = do
-    dataPath        <- getDataDir
-    idleTex         <- cycleTextures   (dataPath ++ "/data/cat/cat-idle/cat-idle") 1 CatSettings.catWalkFrameTime
-    hurtTex         <- cycleTextures   (dataPath ++ "/data/cat/cat-hurt/cat-hurt") 1 CatSettings.catWalkFrameTime
-    walkTex         <- cycleTextures   (dataPath ++ "/data/cat/cat-walk/cat-walk") 10 CatSettings.catWalkFrameTime
-    springBootsTex  <- cycleTextures2  (dataPath ++ "/data/cat/cat-springboots/cat-springboots") 3 4 CatSettings.catSpringFrameTime
-    speedBootsTex   <- cycleTextures   (dataPath ++ "/data/cat/cat-speedboots/cat-speedboots") 10 CatSettings.catSpeedFrameTime
-    rainBootsTex    <- cycleTextures   (dataPath ++ "/data/cat/cat-rainboots/cat-rainboots") 10 CatSettings.catRainFrameTime
-    ponchoTex       <- cycleTextures   (dataPath ++ "/data/cat/cat-poncho/cat-poncho") 10 CatSettings.catPonchoFrameTime
-    shieldTex       <- cycleTextures   (dataPath ++ "/data/cat/cat-shield/cat-shield") 10 CatSettings.catShieldFrameTime
-    umbrellaTex     <- cycleTextures   (dataPath ++ "/data/cat/cat-umbrella/cat-umbrella") 10 CatSettings.catUmbrellaFrameTime
-    skateboardTex   <- cycleTextures   (dataPath ++ "/data/cat/cat-skateboard/cat-skateboard") 4 CatSettings.catSkateFrameTime
-    pogostickTex    <- cycleTextures2  (dataPath ++ "/data/cat/cat-pogostick/cat-pogostick") 2 3 CatSettings.catPogoFrameTime
-    fallUmbrellaTex <- cycleTextures   (dataPath ++ "/data/cat/cat-umbrella/cat-fall-umbrella") 1 CatSettings.catFallUmbrellaFrameTime
-    upsUmbrellaTex  <- cycleTextures   (dataPath ++ "/data/cat/cat-upside-down-umbrella/cat-upside-down-umbrella") 1 CatSettings.catFallUmbrellaFrameTime
-    laserTex        <- repeatTexturesN (dataPath ++ "/data/cat/cat-laser/cat-laser") 29 30 38 5 41 3
+    dataPath <- getDataDir
+    let idleP = dataPath ++ "/data/cat/cat-idle/cat-idle"
+        hurtP = dataPath ++ "/data/cat/cat-hurt/cat-hurt"
+        walkP = dataPath ++ "/data/cat/cat-walk/cat-walk"
+        springP = dataPath ++ "/data/cat/cat-springboots/cat-springboots"
+        speedP = dataPath ++ "/data/cat/cat-speedboots/cat-speedboots"
+        rainP = dataPath ++ "/data/cat/cat-rainboots/cat-rainboots"
+        ponchoP = dataPath ++ "/data/cat/cat-poncho/cat-poncho"
+        shieldP = dataPath ++ "/data/cat/cat-shield/cat-shield"
+        umbrellaP = dataPath ++ "/data/cat/cat-umbrella/cat-umbrella"
+        skateP = dataPath ++ "/data/cat/cat-skateboard/cat-skateboard"
+        pogoP = dataPath ++ "/data/cat/cat-pogostick/cat-pogostick"
+        fallUmbP = dataPath ++ "/data/cat/cat-umbrella/cat-fall-umbrella"
+        upsUmbP = dataPath ++ "/data/cat/cat-upside-down-umbrella/cat-upside-down-umbrella"
+        laserP = dataPath ++ "/data/cat/cat-laser/cat-laser"
+        allPaths = nub $ concat
+            [ framePaths idleP 1
+            , framePaths hurtP 1
+            , framePaths walkP 10
+            , framePaths springP 4
+            , framePaths speedP 10
+            , framePaths rainP 10
+            , framePaths ponchoP 10
+            , framePaths shieldP 10
+            , framePaths umbrellaP 10
+            , framePaths skateP 4
+            , framePaths pogoP 3
+            , framePaths fallUmbP 1
+            , framePaths upsUmbP 1
+            , framePaths laserP 41
+            ]
+    texs <- loadTextures allPaths
+    let m = Map.fromList (zip allPaths texs)
 
-    return (CatAnimations idleTex hurtTex walkTex springBootsTex speedBootsTex rainBootsTex
-                          ponchoTex shieldTex umbrellaTex skateboardTex pogostickTex
-                          fallUmbrellaTex upsUmbrellaTex laserTex)
+    return (CatAnimations
+        (cycleFrom m idleP 1 CatSettings.catWalkFrameTime)
+        (cycleFrom m hurtP 1 CatSettings.catWalkFrameTime)
+        (cycleFrom m walkP 10 CatSettings.catWalkFrameTime)
+        (cycleFrom2 m springP 3 4 CatSettings.catSpringFrameTime)
+        (cycleFrom m speedP 10 CatSettings.catSpeedFrameTime)
+        (cycleFrom m rainP 10 CatSettings.catRainFrameTime)
+        (cycleFrom m ponchoP 10 CatSettings.catPonchoFrameTime)
+        (cycleFrom m shieldP 10 CatSettings.catShieldFrameTime)
+        (cycleFrom m umbrellaP 10 CatSettings.catUmbrellaFrameTime)
+        (cycleFrom m skateP 4 CatSettings.catSkateFrameTime)
+        (cycleFrom2 m pogoP 2 3 CatSettings.catPogoFrameTime)
+        (cycleFrom m fallUmbP 1 CatSettings.catFallUmbrellaFrameTime)
+        (cycleFrom m upsUmbP 1 CatSettings.catFallUmbrellaFrameTime)
+        (repeatFromN m laserP 29 30 38 5 41 3))
 
 -- initCat
 initCat :: Vector2d -> IO Cat

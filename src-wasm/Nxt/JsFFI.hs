@@ -25,13 +25,24 @@ foreign import javascript unsafe "globalThis.__raincat.textures.get($1)"
     getTexture :: Int -> IO JSVal
 
 foreign import javascript safe
-  """
-  const response = await fetch($1);
-  if (!response.ok) throw new Error('Failed to load ' + $1);
-  const blob = await response.blob();
-  return await createImageBitmap(blob);
-  """
+  "return await globalThis.__raincat.fetchBitmap($1)"
     loadImageBitmap :: JSString -> IO JSVal
+
+foreign import javascript safe
+  "return await globalThis.__raincat.fetchBitmapBatch($1)"
+    loadImageBitmapBatch :: JSVal -> IO JSVal
+
+foreign import javascript unsafe "[]"
+    emptyJSArray :: IO JSVal
+
+foreign import javascript unsafe "$1.push($2); return $1"
+    jsArrayPush :: JSVal -> JSString -> IO JSVal
+
+foreign import javascript unsafe "$1[$2]"
+    arrayAt :: JSVal -> Int -> IO JSVal
+
+foreign import javascript unsafe "$1.length"
+    arrayLength :: JSVal -> Int
 
 foreign import javascript unsafe "globalThis.__raincat.ctx.save()"
     ctxSave :: IO ()
@@ -84,6 +95,9 @@ foreign import javascript unsafe "globalThis.__raincat.ctx.fill()"
 foreign import javascript unsafe "globalThis.__raincat.ctx.clearRect(0, 0, globalThis.__raincat.canvas.width, globalThis.__raincat.canvas.height)"
     ctxClear :: IO ()
 
+foreign import javascript unsafe "globalThis.__raincat.setGameReady()"
+    setGameReady :: IO ()
+
 foreign import javascript unsafe "globalThis.__raincat.scheduleFrame($1)"
     scheduleFrame :: JSFunction -> IO ()
 
@@ -95,6 +109,19 @@ foreign import javascript safe "return await (await fetch($1)).text()"
 
 foreign import javascript unsafe "globalThis.__raincat.bindInput($1, $2)"
     bindInput :: JSFunction -> JSFunction -> IO ()
+
+foreign import javascript unsafe "globalThis.__raincat.getMousePos()"
+    getMousePos :: IO JSVal
+
+foreign import javascript unsafe "globalThis.__raincat.ctx.rect($1, $2, $3, $4)"
+    ctxRect :: Float -> Float -> Float -> Float -> IO ()
+
+foreign import javascript unsafe "globalThis.__raincat.ctx.clip()"
+    ctxClip :: IO ()
+
+foreign import javascript unsafe
+  "globalThis.__raincat.fillOpaqueRect($1, $2, $3, $4, $5, $6, $7, $8)"
+    fillOpaqueRect :: Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> IO ()
 
 foreign import javascript "wrapper"
     jsFuncFromHs :: (JSVal -> IO JSVal) -> IO JSVal

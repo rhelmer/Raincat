@@ -17,6 +17,7 @@ echo "Copying static assets..."
 rm -rf "$OUT/data"
 cp -R "$ROOT/data" "$OUT/data"
 cp "$ROOT/wasm/index.html" "$OUT/index.html"
+cp "$ROOT/wasm/_headers" "$OUT/_headers"
 
 echo "Done. Serve with: cd wasm/dist && python3 -m http.server 8000"
 echo "Then open http://localhost:8000"

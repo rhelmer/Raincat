@@ -23,8 +23,71 @@
       border: 2px solid #444;
       box-shadow: 0 4px 24px rgba(0,0,0,0.5);
       background: #000;
+      position: relative;
     }
     canvas { display: block; cursor: crosshair; }
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(ellipse at center, #252545 0%, #1a1a2e 70%);
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+    #loading-screen.done {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .loading-panel {
+      width: min(420px, 90vw);
+      text-align: center;
+      padding: 32px 28px;
+    }
+    .loading-panel h2 {
+      font-size: 2rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+      letter-spacing: 0.02em;
+    }
+    .loading-panel .tagline {
+      opacity: 0.7;
+      font-size: 0.95rem;
+      margin-bottom: 28px;
+    }
+    #loading-message {
+      font-size: 1.05rem;
+      margin-bottom: 14px;
+    }
+    .loading-bar-track {
+      height: 10px;
+      border-radius: 5px;
+      background: rgba(255,255,255,0.12);
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+    #loading-bar {
+      height: 100%;
+      width: 0%;
+      border-radius: 5px;
+      background: linear-gradient(90deg, #5b8def, #7ec8ff);
+      transition: width 0.25s ease;
+    }
+    #loading-bar.indeterminate {
+      width: 35% !important;
+      animation: loading-slide 1.2s ease-in-out infinite;
+    }
+    @keyframes loading-slide {
+      0% { transform: translateX(-120%); }
+      100% { transform: translateX(320%); }
+    }
+    #loading-detail {
+      font-size: 0.85rem;
+      opacity: 0.65;
+      min-height: 1.2em;
+    }
     .error {
       margin-top: 16px;
       padding: 12px;
@@ -40,9 +103,20 @@
 <body>
   <h1>Raincat</h1>
   <p>A Haskell puzzle game — now in your browser via WebAssembly.</p>
-  <div id="status">Loading WebAssembly module…</div>
+  <div id="status"></div>
   <pre id="debug-hud" style="display:none;font:12px/1.4 monospace;margin-bottom:8px;opacity:0.8"></pre>
   <div id="canvas-container"></div>
+  <div id="loading-screen" aria-live="polite" aria-busy="true">
+    <div class="loading-panel">
+      <h2>Raincat</h2>
+      <p class="tagline">A puzzle game with a cat in the lead role</p>
+      <p id="loading-message">Loading game…</p>
+      <div class="loading-bar-track">
+        <div id="loading-bar" class="indeterminate"></div>
+      </div>
+      <p id="loading-detail"></p>
+    </div>
+  </div>
 
   <script type="module">
     import { WASI } from "https://cdn.jsdelivr.net/npm/@runno/wasi@0.7.0/dist/wasi.js";
@@ -54,7 +128,7 @@
     canvas.height = 768;
     container.appendChild(canvas);
 
-    const ctx = canvas.getContext("2d");
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
     ctx.imageSmoothingEnabled = false;
 
     function wrapCanvasText(ctx) {
@@ -142,17 +216,119 @@
       unlockMusic();
     }
 
+    const statusEl = document.getElementById("status");
+    const loadingScreen = document.getElementById("loading-screen");
+    const loadingMessage = document.getElementById("loading-message");
+    const loadingBar = document.getElementById("loading-bar");
+    const loadingDetail = document.getElementById("loading-detail");
+
+    function updateLoadingUI() {
+      const rc = globalThis.__raincat;
+      const { loadingDone, loadingTotal, loadingPhase } = rc;
+      if (loadingPhase === "wasm") {
+        loadingMessage.textContent = "Loading game…";
+        loadingBar.classList.add("indeterminate");
+        loadingDetail.textContent = "Downloading WebAssembly module";
+        return;
+      }
+      if (loadingPhase === "ready") {
+        loadingMessage.textContent = "Ready!";
+        loadingBar.classList.remove("indeterminate");
+        loadingBar.style.transform = "none";
+        loadingBar.style.width = "100%";
+        loadingDetail.textContent = "";
+        return;
+      }
+      loadingMessage.textContent = "Loading assets…";
+      if (loadingTotal > 0) {
+        loadingBar.classList.remove("indeterminate");
+        loadingBar.style.transform = "none";
+        const pct = Math.min(98, Math.round((loadingDone / loadingTotal) * 100));
+        loadingBar.style.width = `${pct}%`;
+        loadingDetail.textContent =
+          `${loadingDone} of ${loadingTotal} images` +
+          (loadingDone < loadingTotal ? " — this may take a moment on slow connections" : "");
+      } else {
+        loadingBar.classList.add("indeterminate");
+        loadingDetail.textContent = "Preparing…";
+      }
+    }
+
+    function setLoadingPhase(phase) {
+      globalThis.__raincat.loadingPhase = phase;
+      updateLoadingUI();
+    }
+
+    function hideLoadingScreen() {
+      loadingScreen.classList.add("done");
+      loadingScreen.setAttribute("aria-busy", "false");
+      statusEl.textContent = "Click the canvas to start music and enable keyboard input.";
+    }
+
     globalThis.__raincat = {
       canvas,
       ctx,
+      nextTextureId: 0,
       textures: new Map(),
-      nextTextureId: 1,
+      bitmapCache: new Map(),
+      bitmapInflight: new Map(),
+      inputReady: false,
+      loadingPhase: "wasm",
+      loadingTotal: 0,
+      loadingDone: 0,
+      mouseX: 0,
+      mouseY: 0,
+      getMousePos() {
+        return { x: this.mouseX, y: this.mouseY };
+      },
+      fillOpaqueRect(x, y, w, h, r, g, b, a) {
+        const ctx = this.ctx;
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalCompositeOperation = "source-over";
+        ctx.globalAlpha = a;
+        ctx.fillStyle = `rgba(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)},${a})`;
+        ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+        ctx.restore();
+      },
       pendingFrame: null,
+      pendingCallback: null,
+      setLoadingPhase,
+      setGameReady() {
+        this.loadingDone = this.loadingTotal;
+        this.inputReady = true;
+        setLoadingPhase("ready");
+        setTimeout(hideLoadingScreen, 350);
+      },
+      async fetchBitmap(path) {
+        if (this.bitmapCache.has(path)) return this.bitmapCache.get(path);
+        if (this.bitmapInflight.has(path)) return this.bitmapInflight.get(path);
+        this.loadingTotal += 1;
+        updateLoadingUI();
+        const p = (async () => {
+          try {
+            const response = await fetch(path);
+            if (!response.ok) throw new Error("Failed to load " + path);
+            const blob = await response.blob();
+            const bmp = await createImageBitmap(blob);
+            this.bitmapCache.set(path, bmp);
+            return bmp;
+          } finally {
+            this.bitmapInflight.delete(path);
+            this.loadingDone += 1;
+            updateLoadingUI();
+          }
+        })();
+        this.bitmapInflight.set(path, p);
+        return p;
+      },
+      async fetchBitmapBatch(paths) {
+        return Promise.all(paths.map((p) => this.fetchBitmap(p)));
+      },
       scheduleFrame(callback) {
-        if (this.pendingFrame) {
-          debugLog("cancelled pending frame");
-          cancelAnimationFrame(this.pendingFrame);
-        }
+        this.pendingCallback = callback;
+        if (this.pendingFrame !== null) return;
+
         if (stallTimer) clearTimeout(stallTimer);
         stallTimer = setTimeout(() => {
           debugWarn(
@@ -163,6 +339,10 @@
 
         this.pendingFrame = requestAnimationFrame(() => {
           this.pendingFrame = null;
+          const cb = this.pendingCallback;
+          this.pendingCallback = null;
+          if (!cb) return;
+
           const frameGap = performance.now() - lastFrameAt;
           lastFrameAt = performance.now();
           frameCount += 1;
@@ -173,13 +353,12 @@
 
           const t0 = performance.now();
           try {
-            callback();
+            cb();
           } catch (err) {
             debugWarn("frame callback threw — game loop stopped", err);
-            throw err;
           } finally {
             const wasmMs = performance.now() - t0;
-            if (wasmMs > 50) {
+            if (DEBUG && wasmMs > 50) {
               debugWarn(`slow frame ${frameCount}: wasm took ${wasmMs.toFixed(1)}ms`);
             }
             updateDebugHud(wasmMs);
@@ -215,9 +394,8 @@
           const rect = canvas.getBoundingClientRect();
           const scaleX = canvas.width / rect.width;
           const scaleY = canvas.height / rect.height;
-          const x = Math.round((e.clientX - rect.left) * scaleX);
-          const y = Math.round((e.clientY - rect.top) * scaleY);
-          onMouse(x, y, -1, false);
+          this.mouseX = Math.round((e.clientX - rect.left) * scaleX);
+          this.mouseY = Math.round((e.clientY - rect.top) * scaleY);
         });
         canvas.addEventListener("mousedown", (e) => {
           e.preventDefault();
@@ -227,7 +405,9 @@
           const scaleY = canvas.height / rect.height;
           const x = Math.round((e.clientX - rect.left) * scaleX);
           const y = Math.round((e.clientY - rect.top) * scaleY);
-          onMouse(x, y, e.button, true);
+          this.mouseX = x;
+          this.mouseY = y;
+          if (this.inputReady) onMouse(x, y, e.button, true);
         });
         canvas.addEventListener("mouseup", (e) => {
           e.preventDefault();
@@ -236,7 +416,9 @@
           const scaleY = canvas.height / rect.height;
           const x = Math.round((e.clientX - rect.left) * scaleX);
           const y = Math.round((e.clientY - rect.top) * scaleY);
-          onMouse(x, y, e.button, false);
+          this.mouseX = x;
+          this.mouseY = y;
+          if (this.inputReady) onMouse(x, y, e.button, false);
         });
         canvas.addEventListener("contextmenu", (e) => e.preventDefault());
       },
@@ -247,7 +429,7 @@
       }
     };
 
-    const statusEl = document.getElementById("status");
+    updateLoadingUI();
     const debugHud = document.getElementById("debug-hud");
     if (DEBUG) {
       debugHud.style.display = "block";
@@ -255,7 +437,10 @@
     }
 
     if (!("WebAssembly" in window)) {
-      statusEl.textContent = "This browser does not support WebAssembly.";
+      loadingMessage.textContent = "WebAssembly not supported";
+      loadingDetail.textContent = "This browser cannot run Raincat.";
+      loadingBar.classList.remove("indeterminate");
+      loadingBar.style.width = "0%";
     } else {
       try {
         const wasi = new WASI({
@@ -279,14 +464,18 @@
         });
 
         if (result.instance.exports.main) {
+          setLoadingPhase("assets");
           result.instance.exports.main();
-          statusEl.textContent = "Running — click the canvas to start music and enable keyboard input.";
         } else {
-          statusEl.textContent = "WASM loaded but no main export found.";
+          loadingMessage.textContent = "Failed to start";
+          loadingDetail.textContent = "WASM loaded but no main export found.";
         }
       } catch (error) {
         console.error(error);
-        statusEl.textContent = "Failed to load Raincat.";
+        loadingMessage.textContent = "Failed to load Raincat";
+        loadingDetail.textContent = error.message;
+        loadingBar.classList.remove("indeterminate");
+        loadingBar.style.width = "0%";
         container.insertAdjacentHTML("afterend",
           `<div class="error">${error.message}\n${error.stack || ""}</div>`);
       }

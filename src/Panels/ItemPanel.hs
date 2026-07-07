@@ -30,8 +30,10 @@ data GoStopButton = GoStopButton
 initGoStopButton :: IO GoStopButton
 initGoStopButton = do
     dataPath <- getDataDir
-    goTex    <- Nxt.Graphics.loadTexture (dataPath ++ "/data/item-buttons/cat-go-button.png")
-    stopTex  <- Nxt.Graphics.loadTexture (dataPath ++ "/data/item-buttons/cat-stop-button.png")
+    [goTex, stopTex] <- Nxt.Graphics.loadTextures
+        [ dataPath ++ "/data/item-buttons/cat-go-button.png"
+        , dataPath ++ "/data/item-buttons/cat-stop-button.png"
+        ]
 
     let gsrect = Nxt.Types.Rect 870.0 0.0 128.0 90.0
 

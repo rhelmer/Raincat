@@ -36,6 +36,7 @@ gameDraw worldStateRef = do
     Nxt.Graphics.drawTexture 0.0 0.0 (MainPanel.backgroundTexture (mainPanel worldState)) 1.0
 
     Nxt.Graphics.worldTransform cameraX cameraY
+    Nxt.Graphics.clipGameViewport
     -- draw foreground
     mapM_ (\((x, y), tex) -> Nxt.Graphics.drawTexture x y tex 1.0) (levelBackgrounds $ levelData $ curLevel worldState)
 
@@ -67,6 +68,7 @@ gameDraw worldStateRef = do
     -- draw items
     drawItems worldState
 
+    Nxt.Graphics.unclipViewport
     Nxt.Graphics.worldTransform 0.0 0.0
 
     -- draw fail/win messages
@@ -120,10 +122,10 @@ drawPanels worldState = do
 
     -- item panel: item buttons, item constraints
     let itemList = itemButtonList (itemPanel worldState)
-    mapM_ drawItemBut (init itemList)
+    mapM_ drawItemBut itemList
     mapM_ (\(ItemButton (x, y) _ _ _ count) -> Nxt.Graphics.drawString (fromInteger (round (60.0 + x)))
                                                                        (fromInteger (round y))
-                                                                       (show count) (Color4 0.0 0.0 0.0 1.0)) (init itemList)
+                                                                       (show count) (Color4 0.0 0.0 0.0 1.0)) itemList
 
     -- item panel: go/stop button
     drawGoStopButton (goStopButton $ itemPanel worldState)

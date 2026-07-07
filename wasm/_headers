@@ -1,0 +1,12 @@
+/index.html
+  Cache-Control: no-cache
+
+/raincat.wasm
+  Content-Type: application/wasm
+  Cache-Control: public, max-age=31536000, immutable
+
+/ghc_wasm_jsffi.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/data/*
+  Cache-Control: public, max-age=86400

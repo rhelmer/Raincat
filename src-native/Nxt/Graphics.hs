@@ -7,6 +7,7 @@ module Nxt.Graphics
      toGLdouble,
      fromGLdouble,
      loadTexture,
+     loadTextures,
      freeTexture,
      drawTexture,
      drawTextureFlip,
@@ -14,6 +15,8 @@ module Nxt.Graphics
      drawRect,
      drawPoly,
      worldTransform,
+     clipGameViewport,
+     unclipViewport,
      cycleTextures,
      cycleTextures2,
      repeatTexturesN) where
@@ -88,6 +91,9 @@ loadTexture textureFilePath = do
 
     return (Nxt.Types.Texture width height (fromIntegral textureObj))
 
+loadTextures :: [String] -> IO [Nxt.Types.Texture]
+loadTextures = mapM loadTexture
+
 freeTexture :: Nxt.Types.Texture -> IO ()
 freeTexture tex =
     deleteObjectNames [fromIntegral (textureHandle tex)]
@@ -157,6 +163,12 @@ worldTransform :: Double -> Double -> IO ()
 worldTransform worldX worldY = do
     loadIdentity
     translate (Vector3 (toGLdouble worldX) (toGLdouble worldY) 0.0)
+
+clipGameViewport :: IO ()
+clipGameViewport = return ()
+
+unclipViewport :: IO ()
+unclipViewport = return ()
 
 cycleTextures :: String -> Int -> Int -> IO [Nxt.Types.Texture]
 cycleTextures filePath frames frameTime = do

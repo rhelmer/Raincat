@@ -62,32 +62,39 @@ gameInit = do
     let messagePanel = MessagePanel "I am the message panel! Hover the cursor over the items on the panel at right to see their description!"
 
     -- menu textures
-    menuTex <- Nxt.Graphics.loadTexture (dataPath ++ "/data/menu/level-select.png")
-    howtoTex <- Nxt.Graphics.loadTexture (dataPath ++ "/data/menu/how-to.png")
+    [menuTex, howtoTex] <- Nxt.Graphics.loadTextures
+        [ dataPath ++ "/data/menu/level-select.png"
+        , dataPath ++ "/data/menu/how-to.png"
+        ]
 
     return (WorldState MainMenuState keys mousePos lvl mainPanel itemPanel messagePanel (menuTex, howtoTex))
 
 -- initItemPanel
 initItemPanel :: IO ItemPanel
 initItemPanel = do
-    dataPath                <- getDataDir
-    umbrellaTex             <- Nxt.Graphics.loadTexture (dataPath ++ "/data/item-buttons/item-umbrella.png")
-    upsidedownUmbrellaTex   <- Nxt.Graphics.loadTexture (dataPath ++ "/data/item-buttons/item-upsidedown-umbrella.png")
-    ponchoTex               <- Nxt.Graphics.loadTexture (dataPath ++ "/data/item-buttons/item-poncho.png")
-    hairdryerTex            <- Nxt.Graphics.loadTexture (dataPath ++ "/data/item-buttons/item-hairdryer.png")
-    springbootsTex          <- Nxt.Graphics.loadTexture (dataPath ++ "/data/item-buttons/item-springboots.png")
-    skateboardTex           <- Nxt.Graphics.loadTexture (dataPath ++ "/data/item-buttons/item-skateboard.png")
-    wrenchTex               <- Nxt.Graphics.loadTexture (dataPath ++ "/data/item-buttons/item-wrench.png")
-    corkTex                 <- Nxt.Graphics.loadTexture (dataPath ++ "/data/item-buttons/item-cork.png")
-    pogostickTex            <- Nxt.Graphics.loadTexture (dataPath ++ "/data/item-buttons/item-pogostick.png")
-    speedbootsTex           <- Nxt.Graphics.loadTexture (dataPath ++ "/data/item-buttons/item-speedboots.png")
-    tarpTex                 <- Nxt.Graphics.loadTexture (dataPath ++ "/data/item-buttons/item-tarp.png")
-    shieldTex               <- Nxt.Graphics.loadTexture (dataPath ++ "/data/item-buttons/item-happy-shield.png")
-    rainbootsTex            <- Nxt.Graphics.loadTexture (dataPath ++ "/data/item-buttons/item-rainboots.png")
-    eraserTex               <- Nxt.Graphics.loadTexture (dataPath ++ "/data/item-buttons/item-eraser.png")
-
-    corkItemTex <- Nxt.Graphics.loadTexture (dataPath ++ "/data/items/cork.png")
-    tarpItemTex <- Nxt.Graphics.loadTexture (dataPath ++ "/data/items/tarp.png")
+    dataPath <- getDataDir
+    let paths =
+            [ dataPath ++ "/data/item-buttons/item-umbrella.png"
+            , dataPath ++ "/data/item-buttons/item-upsidedown-umbrella.png"
+            , dataPath ++ "/data/item-buttons/item-poncho.png"
+            , dataPath ++ "/data/item-buttons/item-hairdryer.png"
+            , dataPath ++ "/data/item-buttons/item-springboots.png"
+            , dataPath ++ "/data/item-buttons/item-skateboard.png"
+            , dataPath ++ "/data/item-buttons/item-wrench.png"
+            , dataPath ++ "/data/item-buttons/item-cork.png"
+            , dataPath ++ "/data/item-buttons/item-pogostick.png"
+            , dataPath ++ "/data/item-buttons/item-speedboots.png"
+            , dataPath ++ "/data/item-buttons/item-tarp.png"
+            , dataPath ++ "/data/item-buttons/item-happy-shield.png"
+            , dataPath ++ "/data/item-buttons/item-rainboots.png"
+            , dataPath ++ "/data/item-buttons/item-eraser.png"
+            , dataPath ++ "/data/items/cork.png"
+            , dataPath ++ "/data/items/tarp.png"
+            ]
+    texs <- Nxt.Graphics.loadTextures paths
+    let [umbrellaTex, upsidedownUmbrellaTex, ponchoTex, hairdryerTex, springbootsTex,
+         skateboardTex, wrenchTex, corkTex, pogostickTex, speedbootsTex, tarpTex,
+         shieldTex, rainbootsTex, eraserTex, corkItemTex, tarpItemTex] = texs
 
     let umbrellaItem            = Item (0, 0) umbrellaTex umbrellaEffect "Umbrella"
         upsidedownUmbrellaItem  = Item (0, 0) upsidedownUmbrellaTex upsUmbrellaEffect "Inverted Umbrella"

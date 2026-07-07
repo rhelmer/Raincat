@@ -5,7 +5,10 @@ module Platform
      initWindow,
      runMainLoop,
      setupInput,
-     readTextFile) where
+     pollInput,
+     clearClickState,
+     readTextFile,
+     loadingComplete) where
 
 import Data.IORef
 import Input.InputState as InputState
@@ -21,9 +24,9 @@ postRedisplay :: IO ()
 postRedisplay = return ()
 
 addTimerCallback :: Int -> IO () -> IO ()
-addTimerCallback _ action = do
-    cb <- JS.jsFuncFromHs_ (\_ -> action)
-    JS.scheduleFrame cb
+addTimerCallback _ _ = return ()
+-- Game states call this on desktop (GLUT) for frame pacing; the WASM main loop
+-- in Main.hs drives updates via requestAnimationFrame instead.
 
 initWindow :: Int -> Int -> String -> IO ()
 initWindow w h _ = JS.setCanvasSize w h
@@ -41,8 +44,23 @@ setupInput keysRef mouseRef = do
             gameInputMouseButton keysRef (JS.valAsInt btn) (JS.valAsInt down /= 0))
     JS.bindInput keyCb mouseCb
 
+pollInput :: IORef InputState.MousePos -> IO ()
+pollInput mouseRef = do
+    pos <- JS.getMousePos
+    x <- JS.valAsInt <$> JS.getProperty (JS.jsString "x") pos
+    y <- JS.valAsInt <$> JS.getProperty (JS.jsString "y") pos
+    gameMotion mouseRef x y
+
+clearClickState :: IORef InputState.KeysState -> IO ()
+clearClickState keysRef = do
+    keysState <- readIORef keysRef
+    writeIORef keysRef (keysState {InputState.lMouseDown = False, InputState.lMousePrevDown = False})
+
 readTextFile :: FilePath -> IO String
 readTextFile path = fromJSString <$> JS.fetchText (JS.jsString path)
+
+loadingComplete :: IO ()
+loadingComplete = JS.setGameReady
 
 when :: Bool -> IO () -> IO ()
 when True io = io

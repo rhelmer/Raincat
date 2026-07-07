@@ -12,7 +12,8 @@ module Input.InputState
      rMouseDown,
      spaceKeyDown,
      escKeyDown,
-     translateMousePos) where
+     translateMousePos,
+     mouseClicked) where
 
 import Settings.DisplaySettings
 
@@ -45,3 +46,6 @@ translateMousePos (MousePos x y) winW winH =
         wH' = fromIntegral winH
     in (x' * (sW' / wW'),
         sH' - ((sH' - y') * (sH' / wH')))
+
+mouseClicked :: KeysState -> Bool
+mouseClicked keys = lMouseDown keys && not (lMousePrevDown keys)
