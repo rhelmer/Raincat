@@ -1,485 +1,568 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Raincat</title>
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: #1a1a2e;
-      color: #eee;
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      padding: 20px;
-    }
-    h1 { margin-bottom: 8px; }
-    p { margin-bottom: 16px; opacity: 0.85; }
-    #status { margin-bottom: 12px; min-height: 1.5em; }
-    #canvas-container {
-      border: 2px solid #444;
-      box-shadow: 0 4px 24px rgba(0,0,0,0.5);
-      background: #000;
-      position: relative;
-    }
-    canvas { display: block; cursor: crosshair; }
-    #loading-screen {
-      position: fixed;
-      inset: 0;
-      z-index: 1000;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: radial-gradient(ellipse at center, #252545 0%, #1a1a2e 70%);
-      transition: opacity 0.45s ease, visibility 0.45s ease;
-    }
-    #loading-screen.done {
-      opacity: 0;
-      visibility: hidden;
-      pointer-events: none;
-    }
-    .loading-panel {
-      width: min(420px, 90vw);
-      text-align: center;
-      padding: 32px 28px;
-    }
-    .loading-panel h2 {
-      font-size: 2rem;
-      font-weight: 600;
-      margin-bottom: 6px;
-      letter-spacing: 0.02em;
-    }
-    .loading-panel .tagline {
-      opacity: 0.7;
-      font-size: 0.95rem;
-      margin-bottom: 28px;
-    }
-    #loading-message {
-      font-size: 1.05rem;
-      margin-bottom: 14px;
-    }
-    .loading-bar-track {
-      height: 10px;
-      border-radius: 5px;
-      background: rgba(255,255,255,0.12);
-      overflow: hidden;
-      margin-bottom: 10px;
-    }
-    #loading-bar {
-      height: 100%;
-      width: 0%;
-      border-radius: 5px;
-      background: linear-gradient(90deg, #5b8def, #7ec8ff);
-      transition: width 0.25s ease;
-    }
-    #loading-bar.indeterminate {
-      width: 35% !important;
-      animation: loading-slide 1.2s ease-in-out infinite;
-    }
-    @keyframes loading-slide {
-      0% { transform: translateX(-120%); }
-      100% { transform: translateX(320%); }
-    }
-    #loading-detail {
-      font-size: 0.85rem;
-      opacity: 0.65;
-      min-height: 1.2em;
-    }
-    .error {
-      margin-top: 16px;
-      padding: 12px;
-      background: #3a1a1a;
-      border: 1px solid #a44;
-      max-width: 1024px;
-      white-space: pre-wrap;
-      font-family: monospace;
-      font-size: 13px;
-    }
-  </style>
-</head>
-<body>
-  <h1>Raincat</h1>
-  <p>A Haskell puzzle game — now in your browser via WebAssembly.</p>
-  <div id="status"></div>
-  <pre id="debug-hud" style="display:none;font:12px/1.4 monospace;margin-bottom:8px;opacity:0.8"></pre>
-  <div id="canvas-container"></div>
-  <div id="loading-screen" aria-live="polite" aria-busy="true">
-    <div class="loading-panel">
-      <h2>Raincat</h2>
-      <p class="tagline">A puzzle game with a cat in the lead role</p>
-      <p id="loading-message">Loading game…</p>
-      <div class="loading-bar-track">
-        <div id="loading-bar" class="indeterminate"></div>
-      </div>
-      <p id="loading-detail"></p>
-    </div>
-  </div>
-
-  <script type="module">
-    import { WASI } from "https://cdn.jsdelivr.net/npm/@runno/wasi@0.7.0/dist/wasi.js";
-    import ghc_wasm_jsffi from "./ghc_wasm_jsffi.js";
-
-    const container = document.getElementById("canvas-container");
-    const canvas = document.createElement("canvas");
-    canvas.width = 1024;
-    canvas.height = 768;
-    container.appendChild(canvas);
-
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    ctx.imageSmoothingEnabled = false;
-
-    function wrapCanvasText(ctx) {
-      const fillText0 = ctx.fillText.bind(ctx);
-      const wrapLines = (text, maxWidth) => {
-        const words = String(text).split(" ");
-        const lines = [];
-        let line = "";
-        for (const word of words) {
-          const trial = line ? `${line} ${word}` : word;
-          if (ctx.measureText(trial).width > maxWidth && line) {
-            lines.push(line);
-            line = word;
-          } else {
-            line = trial;
-          }
-        }
-        if (line) lines.push(line);
-        return lines;
-      };
-      ctx.fillText = (text, x, y) => {
-        ctx.save();
-        ctx.imageSmoothingEnabled = true;
-        ctx.font = "14px Arial, Helvetica, sans-serif";
-        ctx.textBaseline = "alphabetic";
-        const sx = Math.round(x);
-        // WASM build still passes y via flipY(gameY + 12); nudge until Graphics.hs is rebuilt.
-        const sy = Math.round(y) + 12;
-        const lines = String(text).length > 20 ? wrapLines(text, 780) : [String(text)];
-        const lineHeight = 16;
-        ctx.fillStyle = "#ffffff";
-        lines.forEach((line, i) => {
-          const ly = sy + i * lineHeight;
-          fillText0(line, sx, ly);
-        });
-        ctx.restore();
-      };
-    }
-    wrapCanvasText(ctx);
-
-    const DEBUG = new URLSearchParams(location.search).has("debug");
-    let musicAudio = null;
-    let musicPendingUrl = null;
-    let musicUnlocked = false;
-    let frameCount = 0;
-    let lastFrameAt = performance.now();
-    let stallTimer = null;
-
-    function debugLog(...args) {
-      if (DEBUG) console.log("[raincat]", ...args);
-    }
-
-    function debugWarn(...args) {
-      console.warn("[raincat]", ...args);
-    }
-
-    function updateDebugHud(wasmMs) {
-      if (!DEBUG) return;
-      const hud = document.getElementById("debug-hud");
-      if (!hud) return;
-      const sinceFrame = performance.now() - lastFrameAt;
-      hud.textContent =
-        `frame ${frameCount} | wasm ${wasmMs.toFixed(1)}ms | gap ${sinceFrame.toFixed(0)}ms` +
-        (musicAudio ? ` | music ${musicAudio.paused ? "paused" : "playing"}` : " | music pending");
-    }
-
-    function unlockMusic() {
-      if (musicUnlocked) return;
-      if (!musicPendingUrl) return;
-      musicUnlocked = true;
-      debugLog("unlocking music", musicPendingUrl);
-      musicAudio = new Audio(musicPendingUrl);
-      musicAudio.loop = true;
-      musicAudio.volume = 0.5;
-      // Defer decode/play so we don't block input handlers on the main thread.
-      setTimeout(() => {
-        musicAudio.play().catch((err) => {
-          debugWarn("music playback failed", err);
-          musicUnlocked = false;
-        });
-      }, 0);
-    }
-
-    function onUserGesture() {
-      unlockMusic();
-    }
-
-    const statusEl = document.getElementById("status");
-    const loadingScreen = document.getElementById("loading-screen");
-    const loadingMessage = document.getElementById("loading-message");
-    const loadingBar = document.getElementById("loading-bar");
-    const loadingDetail = document.getElementById("loading-detail");
-
-    function updateLoadingUI() {
-      const rc = globalThis.__raincat;
-      const { loadingDone, loadingTotal, loadingPhase } = rc;
-      if (loadingPhase === "wasm") {
-        loadingMessage.textContent = "Loading game…";
-        loadingBar.classList.add("indeterminate");
-        loadingDetail.textContent = "Downloading WebAssembly module";
-        return;
-      }
-      if (loadingPhase === "ready") {
-        loadingMessage.textContent = "Ready!";
-        loadingBar.classList.remove("indeterminate");
-        loadingBar.style.transform = "none";
-        loadingBar.style.width = "100%";
-        loadingDetail.textContent = "";
-        return;
-      }
-      loadingMessage.textContent = "Loading assets…";
-      if (loadingTotal > 0) {
-        loadingBar.classList.remove("indeterminate");
-        loadingBar.style.transform = "none";
-        const pct = Math.min(98, Math.round((loadingDone / loadingTotal) * 100));
-        loadingBar.style.width = `${pct}%`;
-        loadingDetail.textContent =
-          `${loadingDone} of ${loadingTotal} images` +
-          (loadingDone < loadingTotal ? " — this may take a moment on slow connections" : "");
-      } else {
-        loadingBar.classList.add("indeterminate");
-        loadingDetail.textContent = "Preparing…";
-      }
-    }
-
-    function setLoadingPhase(phase) {
-      globalThis.__raincat.loadingPhase = phase;
-      updateLoadingUI();
-    }
-
-    function hideLoadingScreen() {
-      loadingScreen.classList.add("done");
-      loadingScreen.setAttribute("aria-busy", "false");
-      statusEl.textContent = "Click the canvas to start music and enable keyboard input.";
-    }
-
-    globalThis.__raincat = {
-      canvas,
-      ctx,
-      nextTextureId: 0,
-      textures: new Map(),
-      bitmapCache: new Map(),
-      bitmapInflight: new Map(),
-      inputReady: false,
-      loadingPhase: "wasm",
-      loadingTotal: 0,
-      loadingDone: 0,
-      mouseX: 0,
-      mouseY: 0,
-      getMousePos() {
-        return { x: this.mouseX, y: this.mouseY };
-      },
-      fillOpaqueRect(x, y, w, h, r, g, b, a) {
-        const ctx = this.ctx;
-        ctx.save();
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.globalCompositeOperation = "source-over";
-        ctx.globalAlpha = a;
-        ctx.fillStyle = `rgba(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)},${a})`;
-        ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
-        ctx.restore();
-      },
-      pendingFrame: null,
-      pendingCallback: null,
-      setLoadingPhase,
-      setGameReady() {
-        this.loadingDone = this.loadingTotal;
-        this.inputReady = true;
-        setLoadingPhase("ready");
-        setTimeout(hideLoadingScreen, 350);
-      },
-      async fetchBitmap(path) {
-        if (this.bitmapCache.has(path)) return this.bitmapCache.get(path);
-        if (this.bitmapInflight.has(path)) return this.bitmapInflight.get(path);
-        this.loadingTotal += 1;
-        updateLoadingUI();
-        const p = (async () => {
-          try {
-            const response = await fetch(path);
-            if (!response.ok) throw new Error("Failed to load " + path);
-            const blob = await response.blob();
-            const bmp = await createImageBitmap(blob);
-            this.bitmapCache.set(path, bmp);
-            return bmp;
-          } finally {
-            this.bitmapInflight.delete(path);
-            this.loadingDone += 1;
-            updateLoadingUI();
-          }
-        })();
-        this.bitmapInflight.set(path, p);
-        return p;
-      },
-      async fetchBitmapBatch(paths) {
-        return Promise.all(paths.map((p) => this.fetchBitmap(p)));
-      },
-      scheduleFrame(callback) {
-        this.pendingCallback = callback;
-        if (this.pendingFrame !== null) return;
-
-        if (stallTimer) clearTimeout(stallTimer);
-        stallTimer = setTimeout(() => {
-          debugWarn(
-            `no frame for ${Math.round(performance.now() - lastFrameAt)}ms` +
-            (musicAudio ? ` (music ${musicAudio.paused ? "paused" : "playing"})` : "")
-          );
-        }, 500);
-
-        this.pendingFrame = requestAnimationFrame(() => {
-          this.pendingFrame = null;
-          const cb = this.pendingCallback;
-          this.pendingCallback = null;
-          if (!cb) return;
-
-          const frameGap = performance.now() - lastFrameAt;
-          lastFrameAt = performance.now();
-          frameCount += 1;
-
-          if (DEBUG && frameGap > 100) {
-            debugWarn(`long gap before frame ${frameCount}: ${frameGap.toFixed(0)}ms`);
-          }
-
-          const t0 = performance.now();
-          try {
-            cb();
-          } catch (err) {
-            debugWarn("frame callback threw — game loop stopped", err);
-          } finally {
-            const wasmMs = performance.now() - t0;
-            if (DEBUG && wasmMs > 50) {
-              debugWarn(`slow frame ${frameCount}: wasm took ${wasmMs.toFixed(1)}ms`);
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Raincat</title>
+        <style>
+            * {
+                margin: 0;
+                padding: 0;
+                box-sizing: border-box;
             }
-            updateDebugHud(wasmMs);
-          }
-        });
-      },
-      onKey: null,
-      onMouse: null,
-      inputKey(key, down = true) {
-        if (this.onKey) this.onKey(key, down);
-      },
-      inputMouse(x, y, button = 0, down = true) {
-        if (this.onMouse) this.onMouse(x, y, button, down);
-      },
-      bindInput(onKey, onMouse) {
-        this.onKey = onKey;
-        this.onMouse = onMouse;
-        const keyMap = {
-          ArrowUp: "ArrowUp", ArrowDown: "ArrowDown",
-          ArrowLeft: "ArrowLeft", ArrowRight: "ArrowRight",
-          " ": " ", Escape: "Escape"
-        };
-        const gesture = () => onUserGesture();
-        window.addEventListener("keydown", gesture, { once: true });
-        canvas.addEventListener("mousedown", gesture, { once: true });
-        window.addEventListener("keydown", (e) => {
-          if (keyMap[e.key]) { e.preventDefault(); onKey(keyMap[e.key], true); }
-        });
-        window.addEventListener("keyup", (e) => {
-          if (keyMap[e.key]) { e.preventDefault(); onKey(keyMap[e.key], false); }
-        });
-        canvas.addEventListener("mousemove", (e) => {
-          const rect = canvas.getBoundingClientRect();
-          const scaleX = canvas.width / rect.width;
-          const scaleY = canvas.height / rect.height;
-          this.mouseX = Math.round((e.clientX - rect.left) * scaleX);
-          this.mouseY = Math.round((e.clientY - rect.top) * scaleY);
-        });
-        canvas.addEventListener("mousedown", (e) => {
-          e.preventDefault();
-          onUserGesture();
-          const rect = canvas.getBoundingClientRect();
-          const scaleX = canvas.width / rect.width;
-          const scaleY = canvas.height / rect.height;
-          const x = Math.round((e.clientX - rect.left) * scaleX);
-          const y = Math.round((e.clientY - rect.top) * scaleY);
-          this.mouseX = x;
-          this.mouseY = y;
-          if (this.inputReady) onMouse(x, y, e.button, true);
-        });
-        canvas.addEventListener("mouseup", (e) => {
-          e.preventDefault();
-          const rect = canvas.getBoundingClientRect();
-          const scaleX = canvas.width / rect.width;
-          const scaleY = canvas.height / rect.height;
-          const x = Math.round((e.clientX - rect.left) * scaleX);
-          const y = Math.round((e.clientY - rect.top) * scaleY);
-          this.mouseX = x;
-          this.mouseY = y;
-          if (this.inputReady) onMouse(x, y, e.button, false);
-        });
-        canvas.addEventListener("contextmenu", (e) => e.preventDefault());
-      },
-      playMusic(url) {
-        // Browsers block autoplay; wait for a click/keypress to start.
-        musicPendingUrl = url;
-        if (musicUnlocked) unlockMusic();
-      }
-    };
+            body {
+                font-family:
+                    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+                    sans-serif;
+                background: #1a1a2e;
+                color: #eee;
+                min-height: 100vh;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                padding: 20px;
+            }
+            h1 {
+                margin-bottom: 8px;
+            }
+            p {
+                margin-bottom: 16px;
+                opacity: 0.85;
+            }
+            #status {
+                margin-bottom: 12px;
+                min-height: 1.5em;
+            }
+            #canvas-container {
+                border: 2px solid #444;
+                box-shadow: 0 4px 24px rgba(0, 0, 0, 0.5);
+                background: #000;
+                position: relative;
+            }
+            canvas {
+                display: block;
+                cursor: crosshair;
+            }
+            #loading-screen {
+                position: fixed;
+                inset: 0;
+                z-index: 1000;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                background: radial-gradient(
+                    ellipse at center,
+                    #252545 0%,
+                    #1a1a2e 70%
+                );
+                transition:
+                    opacity 0.45s ease,
+                    visibility 0.45s ease;
+            }
+            #loading-screen.done {
+                opacity: 0;
+                visibility: hidden;
+                pointer-events: none;
+            }
+            .loading-panel {
+                width: min(420px, 90vw);
+                text-align: center;
+                padding: 32px 28px;
+            }
+            .loading-panel h2 {
+                font-size: 2rem;
+                font-weight: 600;
+                margin-bottom: 6px;
+                letter-spacing: 0.02em;
+            }
+            .loading-panel .tagline {
+                opacity: 0.7;
+                font-size: 0.95rem;
+                margin-bottom: 28px;
+            }
+            #loading-message {
+                font-size: 1.05rem;
+                margin-bottom: 14px;
+            }
+            .loading-bar-track {
+                height: 10px;
+                border-radius: 5px;
+                background: rgba(255, 255, 255, 0.12);
+                overflow: hidden;
+                margin-bottom: 10px;
+            }
+            #loading-bar {
+                height: 100%;
+                width: 0%;
+                border-radius: 5px;
+                background: linear-gradient(90deg, #5b8def, #7ec8ff);
+                transition: width 0.25s ease;
+            }
+            #loading-bar.indeterminate {
+                width: 35% !important;
+                animation: loading-slide 1.2s ease-in-out infinite;
+            }
+            @keyframes loading-slide {
+                0% {
+                    transform: translateX(-120%);
+                }
+                100% {
+                    transform: translateX(320%);
+                }
+            }
+            #loading-detail {
+                font-size: 0.85rem;
+                opacity: 0.65;
+                min-height: 1.2em;
+            }
+            .error {
+                margin-top: 16px;
+                padding: 12px;
+                background: #3a1a1a;
+                border: 1px solid #a44;
+                max-width: 1024px;
+                white-space: pre-wrap;
+                font-family: monospace;
+                font-size: 13px;
+            }
+        </style>
+    </head>
+    <body>
+        <div id="status"></div>
+        <pre
+            id="debug-hud"
+            style="
+                display: none;
+                font: 12px/1.4 monospace;
+                margin-bottom: 8px;
+                opacity: 0.8;
+            "
+        ></pre>
+        <div id="canvas-container"></div>
+        <div id="loading-screen" aria-live="polite" aria-busy="true">
+            <div class="loading-panel">
+                <h2>Raincat</h2>
+                <p class="tagline">A puzzle game with a cat in the lead role</p>
+                <p id="loading-message">Loading game…</p>
+                <div class="loading-bar-track">
+                    <div id="loading-bar" class="indeterminate"></div>
+                </div>
+                <p id="loading-detail"></p>
+            </div>
+        </div>
 
-    updateLoadingUI();
-    const debugHud = document.getElementById("debug-hud");
-    if (DEBUG) {
-      debugHud.style.display = "block";
-      debugLog("debug mode on — use __raincat.inputKey / inputMouse for playtesting");
-    }
+        <script type="module">
+            import { WASI } from "https://cdn.jsdelivr.net/npm/@runno/wasi@0.7.0/dist/wasi.js";
+            import ghc_wasm_jsffi from "./ghc_wasm_jsffi.js";
 
-    if (!("WebAssembly" in window)) {
-      loadingMessage.textContent = "WebAssembly not supported";
-      loadingDetail.textContent = "This browser cannot run Raincat.";
-      loadingBar.classList.remove("indeterminate");
-      loadingBar.style.width = "0%";
-    } else {
-      try {
-        const wasi = new WASI({
-          stdout: (out) => console.log("[wasm]", out),
-          stderr: (out) => console.error("[wasm]", out)
-        });
-        const jsffiExports = {};
-        const jsffiImports = ghc_wasm_jsffi(jsffiExports);
-        const importObject = Object.assign(
-          { ghc_wasm_jsffi: jsffiImports },
-          wasi.getImportObject()
-        );
+            const container = document.getElementById("canvas-container");
+            const canvas = document.createElement("canvas");
+            canvas.width = 1024;
+            canvas.height = 768;
+            container.appendChild(canvas);
 
-        const result = await WebAssembly.instantiateStreaming(
-          fetch("./raincat.wasm"),
-          importObject
-        );
-        Object.assign(jsffiExports, result.instance.exports);
-        wasi.initialize(result, {
-          ghc_wasm_jsffi: ghc_wasm_jsffi(jsffiExports)
-        });
+            const ctx = canvas.getContext("2d", { willReadFrequently: true });
+            ctx.imageSmoothingEnabled = false;
 
-        if (result.instance.exports.main) {
-          setLoadingPhase("assets");
-          result.instance.exports.main();
-        } else {
-          loadingMessage.textContent = "Failed to start";
-          loadingDetail.textContent = "WASM loaded but no main export found.";
-        }
-      } catch (error) {
-        console.error(error);
-        loadingMessage.textContent = "Failed to load Raincat";
-        loadingDetail.textContent = error.message;
-        loadingBar.classList.remove("indeterminate");
-        loadingBar.style.width = "0%";
-        container.insertAdjacentHTML("afterend",
-          `<div class="error">${error.message}\n${error.stack || ""}</div>`);
-      }
-    }
-  </script>
-</body>
+            function wrapCanvasText(ctx) {
+                const fillText0 = ctx.fillText.bind(ctx);
+                const wrapLines = (text, maxWidth) => {
+                    const words = String(text).split(" ");
+                    const lines = [];
+                    let line = "";
+                    for (const word of words) {
+                        const trial = line ? `${line} ${word}` : word;
+                        if (ctx.measureText(trial).width > maxWidth && line) {
+                            lines.push(line);
+                            line = word;
+                        } else {
+                            line = trial;
+                        }
+                    }
+                    if (line) lines.push(line);
+                    return lines;
+                };
+                ctx.fillText = (text, x, y) => {
+                    ctx.save();
+                    ctx.imageSmoothingEnabled = true;
+                    ctx.font = "14px Arial, Helvetica, sans-serif";
+                    ctx.textBaseline = "alphabetic";
+                    const sx = Math.round(x);
+                    // WASM build still passes y via flipY(gameY + 12); nudge until Graphics.hs is rebuilt.
+                    const sy = Math.round(y) + 12;
+                    const lines =
+                        String(text).length > 20
+                            ? wrapLines(text, 780)
+                            : [String(text)];
+                    const lineHeight = 16;
+                    ctx.fillStyle = "#ffffff";
+                    lines.forEach((line, i) => {
+                        const ly = sy + i * lineHeight;
+                        fillText0(line, sx, ly);
+                    });
+                    ctx.restore();
+                };
+            }
+            wrapCanvasText(ctx);
+
+            const DEBUG = new URLSearchParams(location.search).has("debug");
+            let musicAudio = null;
+            let musicPendingUrl = null;
+            let musicUnlocked = false;
+            let frameCount = 0;
+            let lastFrameAt = performance.now();
+            let stallTimer = null;
+
+            function debugLog(...args) {
+                if (DEBUG) console.log("[raincat]", ...args);
+            }
+
+            function debugWarn(...args) {
+                console.warn("[raincat]", ...args);
+            }
+
+            function updateDebugHud(wasmMs) {
+                if (!DEBUG) return;
+                const hud = document.getElementById("debug-hud");
+                if (!hud) return;
+                const sinceFrame = performance.now() - lastFrameAt;
+                hud.textContent =
+                    `frame ${frameCount} | wasm ${wasmMs.toFixed(1)}ms | gap ${sinceFrame.toFixed(0)}ms` +
+                    (musicAudio
+                        ? ` | music ${musicAudio.paused ? "paused" : "playing"}`
+                        : " | music pending");
+            }
+
+            function unlockMusic() {
+                if (musicUnlocked) return;
+                if (!musicPendingUrl) return;
+                musicUnlocked = true;
+                debugLog("unlocking music", musicPendingUrl);
+                musicAudio = new Audio(musicPendingUrl);
+                musicAudio.loop = true;
+                musicAudio.volume = 0.5;
+                // Defer decode/play so we don't block input handlers on the main thread.
+                setTimeout(() => {
+                    musicAudio.play().catch((err) => {
+                        debugWarn("music playback failed", err);
+                        musicUnlocked = false;
+                    });
+                }, 0);
+            }
+
+            function onUserGesture() {
+                unlockMusic();
+            }
+
+            const statusEl = document.getElementById("status");
+            const loadingScreen = document.getElementById("loading-screen");
+            const loadingMessage = document.getElementById("loading-message");
+            const loadingBar = document.getElementById("loading-bar");
+            const loadingDetail = document.getElementById("loading-detail");
+
+            function updateLoadingUI() {
+                const rc = globalThis.__raincat;
+                const { loadingDone, loadingTotal, loadingPhase } = rc;
+                if (loadingPhase === "wasm") {
+                    loadingMessage.textContent = "Loading game…";
+                    loadingBar.classList.add("indeterminate");
+                    loadingDetail.textContent =
+                        "Downloading WebAssembly module";
+                    return;
+                }
+                if (loadingPhase === "ready") {
+                    loadingMessage.textContent = "Ready!";
+                    loadingBar.classList.remove("indeterminate");
+                    loadingBar.style.transform = "none";
+                    loadingBar.style.width = "100%";
+                    loadingDetail.textContent = "";
+                    return;
+                }
+                loadingMessage.textContent = "Loading assets…";
+                if (loadingTotal > 0) {
+                    loadingBar.classList.remove("indeterminate");
+                    loadingBar.style.transform = "none";
+                    const pct = Math.min(
+                        98,
+                        Math.round((loadingDone / loadingTotal) * 100),
+                    );
+                    loadingBar.style.width = `${pct}%`;
+                    loadingDetail.textContent =
+                        `${loadingDone} of ${loadingTotal} images` +
+                        (loadingDone < loadingTotal
+                            ? " — this may take a moment on slow connections"
+                            : "");
+                } else {
+                    loadingBar.classList.add("indeterminate");
+                    loadingDetail.textContent = "Preparing…";
+                }
+            }
+
+            function setLoadingPhase(phase) {
+                globalThis.__raincat.loadingPhase = phase;
+                updateLoadingUI();
+            }
+
+            function hideLoadingScreen() {
+                loadingScreen.classList.add("done");
+                loadingScreen.setAttribute("aria-busy", "false");
+                statusEl.textContent = "";
+            }
+
+            globalThis.__raincat = {
+                canvas,
+                ctx,
+                nextTextureId: 0,
+                textures: new Map(),
+                bitmapCache: new Map(),
+                bitmapInflight: new Map(),
+                inputReady: false,
+                loadingPhase: "wasm",
+                loadingTotal: 0,
+                loadingDone: 0,
+                mouseX: 0,
+                mouseY: 0,
+                getMousePos() {
+                    return { x: this.mouseX, y: this.mouseY };
+                },
+                fillOpaqueRect(x, y, w, h, r, g, b, a) {
+                    const ctx = this.ctx;
+                    ctx.save();
+                    ctx.setTransform(1, 0, 0, 1, 0, 0);
+                    ctx.globalCompositeOperation = "source-over";
+                    ctx.globalAlpha = a;
+                    ctx.fillStyle = `rgba(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)},${a})`;
+                    ctx.fillRect(
+                        Math.round(x),
+                        Math.round(y),
+                        Math.round(w),
+                        Math.round(h),
+                    );
+                    ctx.restore();
+                },
+                pendingFrame: null,
+                pendingCallback: null,
+                setLoadingPhase,
+                setGameReady() {
+                    this.loadingDone = this.loadingTotal;
+                    this.inputReady = true;
+                    setLoadingPhase("ready");
+                    setTimeout(hideLoadingScreen, 350);
+                },
+                async fetchBitmap(path) {
+                    if (this.bitmapCache.has(path))
+                        return this.bitmapCache.get(path);
+                    if (this.bitmapInflight.has(path))
+                        return this.bitmapInflight.get(path);
+                    this.loadingTotal += 1;
+                    updateLoadingUI();
+                    const p = (async () => {
+                        try {
+                            const response = await fetch(path);
+                            if (!response.ok)
+                                throw new Error("Failed to load " + path);
+                            const blob = await response.blob();
+                            const bmp = await createImageBitmap(blob);
+                            this.bitmapCache.set(path, bmp);
+                            return bmp;
+                        } finally {
+                            this.bitmapInflight.delete(path);
+                            this.loadingDone += 1;
+                            updateLoadingUI();
+                        }
+                    })();
+                    this.bitmapInflight.set(path, p);
+                    return p;
+                },
+                async fetchBitmapBatch(paths) {
+                    return Promise.all(paths.map((p) => this.fetchBitmap(p)));
+                },
+                scheduleFrame(callback) {
+                    this.pendingCallback = callback;
+                    if (this.pendingFrame !== null) return;
+
+                    if (stallTimer) clearTimeout(stallTimer);
+                    stallTimer = setTimeout(() => {
+                        debugWarn(
+                            `no frame for ${Math.round(performance.now() - lastFrameAt)}ms` +
+                                (musicAudio
+                                    ? ` (music ${musicAudio.paused ? "paused" : "playing"})`
+                                    : ""),
+                        );
+                    }, 500);
+
+                    this.pendingFrame = requestAnimationFrame(() => {
+                        this.pendingFrame = null;
+                        const cb = this.pendingCallback;
+                        this.pendingCallback = null;
+                        if (!cb) return;
+
+                        const frameGap = performance.now() - lastFrameAt;
+                        lastFrameAt = performance.now();
+                        frameCount += 1;
+
+                        if (DEBUG && frameGap > 100) {
+                            debugWarn(
+                                `long gap before frame ${frameCount}: ${frameGap.toFixed(0)}ms`,
+                            );
+                        }
+
+                        const t0 = performance.now();
+                        try {
+                            cb();
+                        } catch (err) {
+                            debugWarn(
+                                "frame callback threw — game loop stopped",
+                                err,
+                            );
+                        } finally {
+                            const wasmMs = performance.now() - t0;
+                            if (DEBUG && wasmMs > 50) {
+                                debugWarn(
+                                    `slow frame ${frameCount}: wasm took ${wasmMs.toFixed(1)}ms`,
+                                );
+                            }
+                            updateDebugHud(wasmMs);
+                        }
+                    });
+                },
+                onKey: null,
+                onMouse: null,
+                inputKey(key, down = true) {
+                    if (this.onKey) this.onKey(key, down);
+                },
+                inputMouse(x, y, button = 0, down = true) {
+                    if (this.onMouse) this.onMouse(x, y, button, down);
+                },
+                bindInput(onKey, onMouse) {
+                    this.onKey = onKey;
+                    this.onMouse = onMouse;
+                    const keyMap = {
+                        ArrowUp: "ArrowUp",
+                        ArrowDown: "ArrowDown",
+                        ArrowLeft: "ArrowLeft",
+                        ArrowRight: "ArrowRight",
+                        " ": " ",
+                        Escape: "Escape",
+                    };
+                    const gesture = () => onUserGesture();
+                    window.addEventListener("keydown", gesture, { once: true });
+                    canvas.addEventListener("mousedown", gesture, {
+                        once: true,
+                    });
+                    window.addEventListener("keydown", (e) => {
+                        if (keyMap[e.key]) {
+                            e.preventDefault();
+                            onKey(keyMap[e.key], true);
+                        }
+                    });
+                    window.addEventListener("keyup", (e) => {
+                        if (keyMap[e.key]) {
+                            e.preventDefault();
+                            onKey(keyMap[e.key], false);
+                        }
+                    });
+                    canvas.addEventListener("mousemove", (e) => {
+                        const rect = canvas.getBoundingClientRect();
+                        const scaleX = canvas.width / rect.width;
+                        const scaleY = canvas.height / rect.height;
+                        this.mouseX = Math.round(
+                            (e.clientX - rect.left) * scaleX,
+                        );
+                        this.mouseY = Math.round(
+                            (e.clientY - rect.top) * scaleY,
+                        );
+                    });
+                    canvas.addEventListener("mousedown", (e) => {
+                        e.preventDefault();
+                        onUserGesture();
+                        const rect = canvas.getBoundingClientRect();
+                        const scaleX = canvas.width / rect.width;
+                        const scaleY = canvas.height / rect.height;
+                        const x = Math.round((e.clientX - rect.left) * scaleX);
+                        const y = Math.round((e.clientY - rect.top) * scaleY);
+                        this.mouseX = x;
+                        this.mouseY = y;
+                        if (this.inputReady) onMouse(x, y, e.button, true);
+                    });
+                    canvas.addEventListener("mouseup", (e) => {
+                        e.preventDefault();
+                        const rect = canvas.getBoundingClientRect();
+                        const scaleX = canvas.width / rect.width;
+                        const scaleY = canvas.height / rect.height;
+                        const x = Math.round((e.clientX - rect.left) * scaleX);
+                        const y = Math.round((e.clientY - rect.top) * scaleY);
+                        this.mouseX = x;
+                        this.mouseY = y;
+                        if (this.inputReady) onMouse(x, y, e.button, false);
+                    });
+                    canvas.addEventListener("contextmenu", (e) =>
+                        e.preventDefault(),
+                    );
+                },
+                playMusic(url) {
+                    // Browsers block autoplay; wait for a click/keypress to start.
+                    musicPendingUrl = url;
+                    if (musicUnlocked) unlockMusic();
+                },
+            };
+
+            updateLoadingUI();
+            const debugHud = document.getElementById("debug-hud");
+            if (DEBUG) {
+                debugHud.style.display = "block";
+                debugLog(
+                    "debug mode on — use __raincat.inputKey / inputMouse for playtesting",
+                );
+            }
+
+            if (!("WebAssembly" in window)) {
+                loadingMessage.textContent = "WebAssembly not supported";
+                loadingDetail.textContent = "This browser cannot run Raincat.";
+                loadingBar.classList.remove("indeterminate");
+                loadingBar.style.width = "0%";
+            } else {
+                try {
+                    const wasi = new WASI({
+                        stdout: (out) => console.log("[wasm]", out),
+                        stderr: (out) => console.error("[wasm]", out),
+                    });
+                    const jsffiExports = {};
+                    const jsffiImports = ghc_wasm_jsffi(jsffiExports);
+                    const importObject = Object.assign(
+                        { ghc_wasm_jsffi: jsffiImports },
+                        wasi.getImportObject(),
+                    );
+
+                    const result = await WebAssembly.instantiateStreaming(
+                        fetch("./raincat.wasm"),
+                        importObject,
+                    );
+                    Object.assign(jsffiExports, result.instance.exports);
+                    wasi.initialize(result, {
+                        ghc_wasm_jsffi: ghc_wasm_jsffi(jsffiExports),
+                    });
+
+                    if (result.instance.exports.main) {
+                        setLoadingPhase("assets");
+                        result.instance.exports.main();
+                    } else {
+                        loadingMessage.textContent = "Failed to start";
+                        loadingDetail.textContent =
+                            "WASM loaded but no main export found.";
+                    }
+                } catch (error) {
+                    console.error(error);
+                    loadingMessage.textContent = "Failed to load Raincat";
+                    loadingDetail.textContent = error.message;
+                    loadingBar.classList.remove("indeterminate");
+                    loadingBar.style.width = "0%";
+                    container.insertAdjacentHTML(
+                        "afterend",
+                        `<div class="error">${error.message}\n${error.stack || ""}</div>`,
+                    );
+                }
+            }
+        </script>
+    </body>
 </html>
