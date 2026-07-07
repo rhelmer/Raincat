@@ -23,19 +23,19 @@ module Nxt.Graphics
 
 import Control.Monad
 import Graphics.UI.GLUT as GLUT hiding (windowSize, windowTitle)
-import Graphics.Rendering.OpenGL as GL
+import Graphics.Rendering.OpenGL as GL hiding (Rect)
 import qualified SDL.Image as SDLImage hiding (loadTexture)
 import qualified SDL.Vect
 import qualified SDL.Video
 import Nxt.Types hiding (rectX, rectY, rectWidth, rectHeight)
-import Nxt.Color
+import qualified Nxt.Color as NxtColor
 import Platform.Types (fromGLdouble, toGLdouble)
 import Unsafe.Coerce
 
 initWindow :: (Int, Int) -> String -> IO ()
 initWindow (w, h) windowTitle = do
     _ <- getArgsAndInitialize
-    initialWindowSize $= Size w h
+    initialWindowSize $= Size (fromIntegral w) (fromIntegral h)
     initialDisplayMode $= [DoubleBuffered]
     _ <- createWindow windowTitle
     return ()
@@ -67,11 +67,12 @@ loadTexture textureFilePath = do
     surface <- SDLImage.load textureFilePath
 
     SDL.Vect.V2 rawWidth rawHeight <- SDL.Video.surfaceDimensions surface
-    let width = fromIntegral rawWidth
-    let height = fromIntegral rawHeight
-    let surfaceSize = TextureSize2D width height
+    let width = fromIntegral rawWidth :: Int
+        height = fromIntegral rawHeight :: Int
+        surfaceSize = TextureSize2D (fromIntegral width) (fromIntegral height)
 
     textureObj <- liftM head (genObjectNames 1)
+    let TextureObject handle = textureObj
     textureBinding Texture2D $= Just textureObj
     textureWrapMode Texture2D S $= (Repeated, Repeat)
     textureWrapMode Texture2D T $= (Repeated, Repeat)
@@ -89,14 +90,14 @@ loadTexture textureFilePath = do
 
     SDL.Video.freeSurface surface
 
-    return (Nxt.Types.Texture width height (fromIntegral textureObj))
+    return (Nxt.Types.Texture width height (fromIntegral handle))
 
 loadTextures :: [String] -> IO [Nxt.Types.Texture]
 loadTextures = mapM loadTexture
 
 freeTexture :: Nxt.Types.Texture -> IO ()
 freeTexture tex =
-    deleteObjectNames [fromIntegral (textureHandle tex)]
+    deleteObjectNames [TextureObject (fromIntegral (textureHandle tex) :: GLuint)]
 
 drawTexture :: Double -> Double -> Nxt.Types.Texture -> Double -> IO ()
 drawTexture x y tex alpha =
@@ -105,7 +106,7 @@ drawTexture x y tex alpha =
 drawTextureFlip :: Double -> Double -> Nxt.Types.Texture -> Double -> Bool -> IO ()
 drawTextureFlip x y tex alpha fliped = do
     texture Texture2D $= Enabled
-    textureBinding Texture2D $= Just (fromIntegral (textureHandle tex))
+    textureBinding Texture2D $= Just (TextureObject (fromIntegral (textureHandle tex) :: GLuint))
 
     let texWidth = fromIntegral $ textureWidth tex
         texHeight = fromIntegral $ textureHeight tex
@@ -127,14 +128,14 @@ drawTextureFlip x y tex alpha fliped = do
 
     texture Texture2D $= Disabled
 
-drawString :: Float -> Float -> String -> Color4 Float -> IO ()
+drawString :: Float -> Float -> String -> NxtColor.Color4 Float -> IO ()
 drawString x y string col = do
     color (Color4 (c1::GLfloat) c2 c3 c4)
     currentRasterPosition $= Vertex4 x y (0.0::GLfloat) (1.0::GLfloat)
     renderString Helvetica12 string
-  where Color4 c1 c2 c3 c4 = col
+  where NxtColor.Color4 c1 c2 c3 c4 = col
 
-drawRect :: Nxt.Types.Rect -> Color4 Double -> IO ()
+drawRect :: Nxt.Types.Rect -> NxtColor.Color4 Double -> IO ()
 drawRect (Rect rectX rectY rectWidth rectHeight) rectColor = do
     let rX = toGLdouble rectX
         rY = toGLdouble rectY
@@ -148,16 +149,18 @@ drawRect (Rect rectX rectY rectWidth rectHeight) rectColor = do
     renderPrimitive Quads $ do
         mapM_ (color . toGLColor) [rectColor]
         mapM_ vertex rectVertices
-  where toGLColor (Color4 r g b a) = Color4 (unsafeCoerce r) (unsafeCoerce g) (unsafeCoerce b) (unsafeCoerce a)
+  where toGLColor :: NxtColor.Color4 Double -> Color4 GLdouble
+        toGLColor (NxtColor.Color4 r g b a) = Color4 (unsafeCoerce r) (unsafeCoerce g) (unsafeCoerce b) (unsafeCoerce a)
 
-drawPoly :: Nxt.Types.Poly -> Color4 Double -> IO ()
+drawPoly :: Nxt.Types.Poly -> NxtColor.Color4 Double -> IO ()
 drawPoly (Poly _ points) polyColor = do
     let polyVerts = map (\(x,y) -> Vertex3 (toGLdouble x) (toGLdouble y) (0.0::GLdouble)) points
 
     renderPrimitive Polygon $ do
         mapM_ (color . toGLColor) [polyColor]
         mapM_ vertex polyVerts
-  where toGLColor (Color4 r g b a) = Color4 (unsafeCoerce r) (unsafeCoerce g) (unsafeCoerce b) (unsafeCoerce a)
+  where toGLColor :: NxtColor.Color4 Double -> Color4 GLdouble
+        toGLColor (NxtColor.Color4 r g b a) = Color4 (unsafeCoerce r) (unsafeCoerce g) (unsafeCoerce b) (unsafeCoerce a)
 
 worldTransform :: Double -> Double -> IO ()
 worldTransform worldX worldY = do

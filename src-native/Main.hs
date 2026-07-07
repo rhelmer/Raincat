@@ -1,6 +1,6 @@
 module Main (main) where
 
-import Graphics.UI.GLUT
+import qualified Graphics.UI.GLUT as GLUT
 import System.Exit
 import Game.GameInput
 import Game.GameInit
@@ -9,22 +9,22 @@ import Settings.DisplaySettings as DisplaySettings
 import qualified Nxt.Graphics as NG
 import Data.IORef
 import Program.Program
-import Platform
+import qualified Platform as Platform
 
 main :: IO ()
 main = do
     let (w, h) = screenRes
-    initWindow w h "Raincat"
+    Platform.initWindow w h "Raincat"
     NG.initGraphics screenResWidth screenResHeight
 
     worldState <- gameInit
     worldStateRef <- newIORef worldState
 
-    displayCallback $= programDraw worldStateRef
-    setupInput (keysStateRef worldState) (mousePosRef worldState)
+    GLUT.displayCallback GLUT.$= programDraw worldStateRef
+    Platform.setupInput (keysStateRef worldState) (mousePosRef worldState)
 
-    addTimerCallback 1 (programMain worldStateRef)
+    Platform.addTimerCallback 1 (programMain worldStateRef)
 
-    runMainLoop
+    Platform.runMainLoop
 
     exitSuccess

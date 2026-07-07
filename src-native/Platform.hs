@@ -10,38 +10,38 @@ module Platform
      readTextFile,
      loadingComplete) where
 
-import Graphics.UI.GLUT
+import qualified Graphics.UI.GLUT as GLUT
 import Data.IORef
 import Input.InputState as InputState
 import Game.GameInput
 
 getWindowSize :: IO (Int, Int)
 getWindowSize = do
-    Size w h <- get windowSize
+    GLUT.Size w h <- GLUT.get GLUT.windowSize
     return (fromIntegral w, fromIntegral h)
 
 postRedisplay :: IO ()
-postRedisplay = Graphics.UI.GLUT.postRedisplay Nothing
+postRedisplay = GLUT.postRedisplay Nothing
 
 addTimerCallback :: Int -> IO () -> IO ()
-addTimerCallback = Graphics.UI.GLUT.addTimerCallback
+addTimerCallback = GLUT.addTimerCallback
 
 initWindow :: Int -> Int -> String -> IO ()
 initWindow w h title = do
-    _ <- getArgsAndInitialize
-    initialWindowSize $= Size w h
-    initialDisplayMode $= [DoubleBuffered]
-    _ <- createWindow title
+    _ <- GLUT.getArgsAndInitialize
+    GLUT.initialWindowSize GLUT.$= GLUT.Size (fromIntegral w) (fromIntegral h)
+    GLUT.initialDisplayMode GLUT.$= [GLUT.DoubleBuffered]
+    _ <- GLUT.createWindow title
     return ()
 
 runMainLoop :: IO ()
-runMainLoop = mainLoop
+runMainLoop = GLUT.mainLoop
 
 setupInput :: IORef InputState.KeysState -> IORef InputState.MousePos -> IO ()
 setupInput keysRef mouseRef = do
-    keyboardMouseCallback $= Just (gameInput keysRef)
-    motionCallback $= Just (gameMotion mouseRef)
-    passiveMotionCallback $= Just (gameMotion mouseRef)
+    GLUT.keyboardMouseCallback GLUT.$= Just (gameInput keysRef)
+    GLUT.motionCallback GLUT.$= Just (gameMotion mouseRef)
+    GLUT.passiveMotionCallback GLUT.$= Just (gameMotion mouseRef)
 
 readTextFile :: FilePath -> IO String
 readTextFile = readFile
