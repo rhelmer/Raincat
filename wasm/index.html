@@ -41,10 +41,21 @@
                 box-shadow: 0 4px 24px rgba(0, 0, 0, 0.5);
                 background: #000;
                 position: relative;
+                width: 1024px;
+                height: 768px;
+            }
+            #game-shell {
+                position: relative;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                max-width: calc(100vw - 40px);
             }
             canvas {
                 display: block;
                 cursor: crosshair;
+                width: 100%;
+                height: 100%;
             }
             #loading-screen {
                 position: fixed;
@@ -133,6 +144,7 @@
                 display: flex;
                 align-items: center;
                 justify-content: center;
+                max-width: calc(100vw - 40px);
             }
             #touch-controls {
                 display: none;
@@ -180,39 +192,43 @@
             #touch-controls button:active {
                 background: rgba(90, 140, 255, 0.55);
             }
-            @media (max-width: 1024px), (hover: none) and (pointer: coarse) {
-                html,
-                body {
-                    height: 100%;
-                    overflow: hidden;
+            @media (max-width: 1064px) {
+                html:not(.mobile-ui) #canvas-container {
+                    width: min(1024px, 100%);
+                    height: auto;
+                    aspect-ratio: 1024 / 768;
                 }
-                body {
-                    padding: 0;
-                    justify-content: stretch;
-                }
-                #status,
-                #debug-hud {
-                    display: none;
-                }
-                #game-shell {
-                    width: 100vw;
-                    height: 100dvh;
-                    max-height: 100dvh;
-                }
-                #canvas-container {
-                    width: min(100vw, calc(100dvh * 1024 / 768));
-                    height: min(100dvh, calc(100vw * 768 / 1024));
-                    border: none;
-                    box-shadow: none;
-                }
-                canvas {
-                    width: 100%;
-                    height: 100%;
-                    touch-action: none;
-                }
-                #touch-controls {
-                    display: block;
-                }
+            }
+            html.mobile-ui,
+            html.mobile-ui body {
+                height: 100%;
+                overflow: hidden;
+            }
+            html.mobile-ui body {
+                padding: 0;
+                justify-content: stretch;
+            }
+            html.mobile-ui #status,
+            html.mobile-ui #debug-hud {
+                display: none;
+            }
+            html.mobile-ui #game-shell {
+                width: 100vw;
+                height: 100dvh;
+                max-width: none;
+                max-height: 100dvh;
+            }
+            html.mobile-ui #canvas-container {
+                width: min(100vw, calc(100dvh * 1024 / 768));
+                height: min(100dvh, calc(100vw * 768 / 1024));
+                border: none;
+                box-shadow: none;
+            }
+            html.mobile-ui canvas {
+                touch-action: none;
+            }
+            html.mobile-ui #touch-controls {
+                display: block;
             }
         </style>
     </head>
@@ -260,9 +276,22 @@
             canvas.height = 768;
             container.appendChild(canvas);
 
-            const MOBILE = window.matchMedia(
-                "(max-width: 1024px), (hover: none) and (pointer: coarse)",
-            ).matches;
+            function detectMobileLayout() {
+                const touchPrimary = window.matchMedia(
+                    "(hover: none) and (pointer: coarse)",
+                ).matches;
+                const narrow = window.innerWidth <= 640;
+                return touchPrimary || narrow;
+            }
+
+            function updateLayoutMode() {
+                document.documentElement.classList.toggle(
+                    "mobile-ui",
+                    detectMobileLayout(),
+                );
+            }
+            updateLayoutMode();
+            window.addEventListener("resize", updateLayoutMode);
 
             function clientToCanvas(clientX, clientY) {
                 const rect = canvas.getBoundingClientRect();
