@@ -14,6 +14,7 @@ import Level.Level
 import Settings.RainSettings as RainSettings
 import Settings.WorldSettings as WorldSettings
 import Nxt.Graphics
+import Platform (getDisplayScale)
 
 -- updateRain
 updateRain :: WorldState -> IO [Vector2d]
@@ -63,8 +64,14 @@ fallRain ((raindropX, raindropY) : rain) cameraY
 
 -- drawRain
 drawRain :: [Vector2d] -> IO ()
-drawRain raindrops =
-    mapM_ (\(x, y) -> Nxt.Graphics.drawRect (rainRect (x, y)) (head rainColor)) raindrops
+drawRain raindrops = do
+    scale <- getDisplayScale
+    let (Color4 r g b a) = head RainSettings.rainColor
+        -- Scaled-down canvases (mobile) turn 1px game rain into sub-pixel slivers.
+        w = max RainSettings.rainWidth (1.75 / scale)
+        a' = min 0.65 (a / scale)
+        col = Color4 r g b a'
+    mapM_ (\(x, y) -> Nxt.Graphics.drawRect (Rect x y w RainSettings.rainHeight) col) raindrops
 
 -- rainPoly
 rainPoly :: Vector2d -> Nxt.Types.Poly

@@ -580,6 +580,10 @@
                 getMousePos() {
                     return { x: this.mouseX, y: this.mouseY };
                 },
+                getDisplayScale() {
+                    const rect = this.canvas.getBoundingClientRect();
+                    return rect.width / this.canvas.width;
+                },
                 fillOpaqueRect(x, y, w, h, r, g, b, a) {
                     const ctx = this.ctx;
                     ctx.save();

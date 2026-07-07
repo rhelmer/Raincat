@@ -8,7 +8,8 @@ module Platform
      pollInput,
      clearClickState,
      readTextFile,
-     loadingComplete) where
+     loadingComplete,
+     getDisplayScale) where
 
 import qualified Graphics.UI.GLUT as GLUT
 import Data.IORef
@@ -56,3 +57,6 @@ clearClickState :: IORef InputState.KeysState -> IO ()
 clearClickState keysRef = do
     keysState <- readIORef keysRef
     writeIORef keysRef (keysState {InputState.lMouseDown = False, InputState.lMousePrevDown = False})
+
+getDisplayScale :: IO Double
+getDisplayScale = return 1.0

@@ -8,7 +8,8 @@ module Platform
      pollInput,
      clearClickState,
      readTextFile,
-     loadingComplete) where
+     loadingComplete,
+     getDisplayScale) where
 
 import Data.IORef
 import Input.InputState as InputState
@@ -61,6 +62,9 @@ readTextFile path = fromJSString <$> JS.fetchText (JS.jsString path)
 
 loadingComplete :: IO ()
 loadingComplete = JS.setGameReady
+
+getDisplayScale :: IO Double
+getDisplayScale = realToFrac . JS.valAsFloat <$> JS.getDisplayScale
 
 when :: Bool -> IO () -> IO ()
 when True io = io

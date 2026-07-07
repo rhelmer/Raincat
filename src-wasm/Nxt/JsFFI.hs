@@ -117,6 +117,9 @@ foreign import javascript unsafe "globalThis.__raincat.bindInput($1, $2)"
 foreign import javascript unsafe "globalThis.__raincat.getMousePos()"
     getMousePos :: IO JSVal
 
+foreign import javascript unsafe "globalThis.__raincat.getDisplayScale()"
+    getDisplayScale :: IO JSVal
+
 foreign import javascript unsafe "globalThis.__raincat.ctx.rect($1, $2, $3, $4)"
     ctxRect :: Float -> Float -> Float -> Float -> IO ()
 
