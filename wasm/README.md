@@ -54,6 +54,18 @@ Same as the desktop game:
 
 Click the canvas first so it receives keyboard focus.
 
+### Mobile / touch
+
+On phones and tablets the game scales to fit the screen (internal resolution stays
+1024×768). Touch input maps to mouse buttons:
+
+- **Tap / drag** — left click (menus, items, GO button)
+- **Long press (~0.5s)** — right click (erase item)
+- **On-screen D-pad** — arrow keys (pan camera during gameplay)
+
+Landscape orientation gives the largest play area. First load is ~13 MB (WASM +
+sprites); use Wi‑Fi if possible.
+
 ## Status
 
 This is an initial WASM port. Known limitations:

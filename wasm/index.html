@@ -2,7 +2,10 @@
 <html lang="en">
     <head>
         <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta
+            name="viewport"
+            content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no"
+        />
         <title>Raincat</title>
         <style>
             * {
@@ -125,6 +128,92 @@
                 font-family: monospace;
                 font-size: 13px;
             }
+            #game-shell {
+                position: relative;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            }
+            #touch-controls {
+                display: none;
+                position: absolute;
+                left: 8px;
+                bottom: 8px;
+                z-index: 2;
+                pointer-events: none;
+            }
+            #touch-controls .dpad {
+                display: grid;
+                grid-template-columns: 52px 52px 52px;
+                grid-template-rows: 52px 52px 52px;
+                gap: 4px;
+                pointer-events: auto;
+                touch-action: none;
+            }
+            #touch-controls button {
+                border: 1px solid rgba(255, 255, 255, 0.35);
+                border-radius: 10px;
+                background: rgba(0, 0, 0, 0.45);
+                color: #fff;
+                font-size: 20px;
+                line-height: 1;
+                padding: 0;
+                user-select: none;
+                -webkit-user-select: none;
+            }
+            #touch-controls button[data-key="ArrowUp"] {
+                grid-column: 2;
+                grid-row: 1;
+            }
+            #touch-controls button[data-key="ArrowLeft"] {
+                grid-column: 1;
+                grid-row: 2;
+            }
+            #touch-controls button[data-key="ArrowDown"] {
+                grid-column: 2;
+                grid-row: 3;
+            }
+            #touch-controls button[data-key="ArrowRight"] {
+                grid-column: 3;
+                grid-row: 2;
+            }
+            #touch-controls button:active {
+                background: rgba(90, 140, 255, 0.55);
+            }
+            @media (max-width: 1024px), (hover: none) and (pointer: coarse) {
+                html,
+                body {
+                    height: 100%;
+                    overflow: hidden;
+                }
+                body {
+                    padding: 0;
+                    justify-content: stretch;
+                }
+                #status,
+                #debug-hud {
+                    display: none;
+                }
+                #game-shell {
+                    width: 100vw;
+                    height: 100dvh;
+                    max-height: 100dvh;
+                }
+                #canvas-container {
+                    width: min(100vw, calc(100dvh * 1024 / 768));
+                    height: min(100dvh, calc(100vw * 768 / 1024));
+                    border: none;
+                    box-shadow: none;
+                }
+                canvas {
+                    width: 100%;
+                    height: 100%;
+                    touch-action: none;
+                }
+                #touch-controls {
+                    display: block;
+                }
+            }
         </style>
     </head>
     <body>
@@ -138,7 +227,17 @@
                 opacity: 0.8;
             "
         ></pre>
-        <div id="canvas-container"></div>
+        <div id="game-shell">
+            <div id="canvas-container"></div>
+            <div id="touch-controls" aria-label="Camera controls">
+                <div class="dpad">
+                    <button type="button" data-key="ArrowUp" aria-label="Pan up">▲</button>
+                    <button type="button" data-key="ArrowLeft" aria-label="Pan left">◀</button>
+                    <button type="button" data-key="ArrowDown" aria-label="Pan down">▼</button>
+                    <button type="button" data-key="ArrowRight" aria-label="Pan right">▶</button>
+                </div>
+            </div>
+        </div>
         <div id="loading-screen" aria-live="polite" aria-busy="true">
             <div class="loading-panel">
                 <h2>Raincat</h2>
@@ -160,6 +259,135 @@
             canvas.width = 1024;
             canvas.height = 768;
             container.appendChild(canvas);
+
+            const MOBILE = window.matchMedia(
+                "(max-width: 1024px), (hover: none) and (pointer: coarse)",
+            ).matches;
+
+            function clientToCanvas(clientX, clientY) {
+                const rect = canvas.getBoundingClientRect();
+                const scaleX = canvas.width / rect.width;
+                const scaleY = canvas.height / rect.height;
+                return {
+                    x: Math.round((clientX - rect.left) * scaleX),
+                    y: Math.round((clientY - rect.top) * scaleY),
+                };
+            }
+
+            function setCanvasPointer(clientX, clientY) {
+                const { x, y } = clientToCanvas(clientX, clientY);
+                const rc = globalThis.__raincat;
+                if (rc) {
+                    rc.mouseX = x;
+                    rc.mouseY = y;
+                }
+                return { x, y };
+            }
+
+            function bindTouchButton(btn, onKey, key) {
+                const down = (e) => {
+                    e.preventDefault();
+                    onUserGesture();
+                    onKey(key, true);
+                };
+                const up = (e) => {
+                    e.preventDefault();
+                    onKey(key, false);
+                };
+                btn.addEventListener("touchstart", down, { passive: false });
+                btn.addEventListener("touchend", up, { passive: false });
+                btn.addEventListener("touchcancel", up, { passive: false });
+                btn.addEventListener("mousedown", down);
+                btn.addEventListener("mouseup", up);
+                btn.addEventListener("mouseleave", up);
+            }
+
+            function bindCanvasTouch(onMouse) {
+                const LONG_PRESS_MS = 550;
+                let longPressTimer = null;
+                let longPressFired = false;
+                let touchStart = null;
+
+                const clearLongPress = () => {
+                    if (longPressTimer !== null) {
+                        clearTimeout(longPressTimer);
+                        longPressTimer = null;
+                    }
+                };
+
+                canvas.addEventListener(
+                    "touchstart",
+                    (e) => {
+                        if (e.target !== canvas) return;
+                        e.preventDefault();
+                        onUserGesture();
+                        const t = e.changedTouches[0];
+                        if (!t) return;
+                        touchStart = { id: t.identifier, x: t.clientX, y: t.clientY };
+                        longPressFired = false;
+                        const { x, y } = setCanvasPointer(t.clientX, t.clientY);
+                        if (globalThis.__raincat.inputReady) onMouse(x, y, 0, true);
+                        clearLongPress();
+                        longPressTimer = setTimeout(() => {
+                            longPressFired = true;
+                            if (globalThis.__raincat.inputReady) {
+                                onMouse(x, y, 0, false);
+                                onMouse(x, y, 2, true);
+                                onMouse(x, y, 2, false);
+                            }
+                        }, LONG_PRESS_MS);
+                    },
+                    { passive: false },
+                );
+
+                canvas.addEventListener(
+                    "touchmove",
+                    (e) => {
+                        if (e.target !== canvas) return;
+                        e.preventDefault();
+                        const t = [...e.changedTouches].find(
+                            (touch) => touch.identifier === touchStart?.id,
+                        );
+                        if (!t) return;
+                        const moved =
+                            Math.hypot(
+                                t.clientX - touchStart.x,
+                                t.clientY - touchStart.y,
+                            ) > 12;
+                        if (moved) clearLongPress();
+                        setCanvasPointer(t.clientX, t.clientY);
+                    },
+                    { passive: false },
+                );
+
+                canvas.addEventListener(
+                    "touchend",
+                    (e) => {
+                        if (e.target !== canvas) return;
+                        e.preventDefault();
+                        clearLongPress();
+                        const t = [...e.changedTouches].find(
+                            (touch) => touch.identifier === touchStart?.id,
+                        );
+                        if (!t) return;
+                        const { x, y } = setCanvasPointer(t.clientX, t.clientY);
+                        if (globalThis.__raincat.inputReady && !longPressFired) {
+                            onMouse(x, y, 0, false);
+                        }
+                        touchStart = null;
+                    },
+                    { passive: false },
+                );
+
+                canvas.addEventListener(
+                    "touchcancel",
+                    () => {
+                        clearLongPress();
+                        touchStart = null;
+                    },
+                    { passive: false },
+                );
+            }
 
             const ctx = canvas.getContext("2d", { willReadFrequently: true });
             ctx.imageSmoothingEnabled = false;
@@ -448,6 +676,10 @@
                     canvas.addEventListener("mousedown", gesture, {
                         once: true,
                     });
+                    canvas.addEventListener("touchstart", gesture, {
+                        once: true,
+                        passive: true,
+                    });
                     window.addEventListener("keydown", (e) => {
                         if (keyMap[e.key]) {
                             e.preventDefault();
@@ -461,42 +693,28 @@
                         }
                     });
                     canvas.addEventListener("mousemove", (e) => {
-                        const rect = canvas.getBoundingClientRect();
-                        const scaleX = canvas.width / rect.width;
-                        const scaleY = canvas.height / rect.height;
-                        this.mouseX = Math.round(
-                            (e.clientX - rect.left) * scaleX,
-                        );
-                        this.mouseY = Math.round(
-                            (e.clientY - rect.top) * scaleY,
-                        );
+                        setCanvasPointer(e.clientX, e.clientY);
                     });
                     canvas.addEventListener("mousedown", (e) => {
                         e.preventDefault();
                         onUserGesture();
-                        const rect = canvas.getBoundingClientRect();
-                        const scaleX = canvas.width / rect.width;
-                        const scaleY = canvas.height / rect.height;
-                        const x = Math.round((e.clientX - rect.left) * scaleX);
-                        const y = Math.round((e.clientY - rect.top) * scaleY);
-                        this.mouseX = x;
-                        this.mouseY = y;
+                        const { x, y } = setCanvasPointer(e.clientX, e.clientY);
                         if (this.inputReady) onMouse(x, y, e.button, true);
                     });
                     canvas.addEventListener("mouseup", (e) => {
                         e.preventDefault();
-                        const rect = canvas.getBoundingClientRect();
-                        const scaleX = canvas.width / rect.width;
-                        const scaleY = canvas.height / rect.height;
-                        const x = Math.round((e.clientX - rect.left) * scaleX);
-                        const y = Math.round((e.clientY - rect.top) * scaleY);
-                        this.mouseX = x;
-                        this.mouseY = y;
+                        const { x, y } = setCanvasPointer(e.clientX, e.clientY);
                         if (this.inputReady) onMouse(x, y, e.button, false);
                     });
                     canvas.addEventListener("contextmenu", (e) =>
                         e.preventDefault(),
                     );
+                    bindCanvasTouch(onMouse);
+                    document
+                        .querySelectorAll("#touch-controls button[data-key]")
+                        .forEach((btn) =>
+                            bindTouchButton(btn, onKey, btn.dataset.key),
+                        );
                 },
                 playMusic(url) {
                     // Browsers block autoplay; wait for a click/keypress to start.
