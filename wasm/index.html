@@ -164,8 +164,8 @@
             const ctx = canvas.getContext("2d", { willReadFrequently: true });
             ctx.imageSmoothingEnabled = false;
 
-            function wrapCanvasText(ctx) {
-                const fillText0 = ctx.fillText.bind(ctx);
+            function makeDrawGameText(ctx) {
+                const fillText0 = CanvasRenderingContext2D.prototype.fillText.bind(ctx);
                 const wrapLines = (text, maxWidth) => {
                     const words = String(text).split(" ");
                     const lines = [];
@@ -182,28 +182,25 @@
                     if (line) lines.push(line);
                     return lines;
                 };
-                ctx.fillText = (text, x, y) => {
+                return (text, x, y, r, g, b, a) => {
                     ctx.save();
                     ctx.imageSmoothingEnabled = true;
                     ctx.font = "14px Arial, Helvetica, sans-serif";
                     ctx.textBaseline = "alphabetic";
+                    ctx.fillStyle = `rgba(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)},${a})`;
                     const sx = Math.round(x);
-                    // WASM build still passes y via flipY(gameY + 12); nudge until Graphics.hs is rebuilt.
                     const sy = Math.round(y) + 12;
                     const lines =
                         String(text).length > 20
                             ? wrapLines(text, 780)
                             : [String(text)];
                     const lineHeight = 16;
-                    ctx.fillStyle = "#ffffff";
                     lines.forEach((line, i) => {
-                        const ly = sy + i * lineHeight;
-                        fillText0(line, sx, ly);
+                        fillText0(line, sx, sy - i * lineHeight);
                     });
                     ctx.restore();
                 };
             }
-            wrapCanvasText(ctx);
 
             const DEBUG = new URLSearchParams(location.search).has("debug");
             let musicAudio = null;
@@ -312,6 +309,7 @@
             globalThis.__raincat = {
                 canvas,
                 ctx,
+                drawGameText: makeDrawGameText(ctx),
                 nextTextureId: 0,
                 textures: new Map(),
                 bitmapCache: new Map(),

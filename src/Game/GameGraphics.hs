@@ -135,7 +135,7 @@ drawPanels worldState = do
     when (messagePanelStr /= "") $
       sequence_
         [drawRect UISettings.messagePanelRect UISettings.messagePanelColor,
-         drawString 80.0 739.0 messagePanelStr (Color4 0.0 0.0 0.0 1.0)]
+         drawString 80.0 739.0 messagePanelStr (Color4 1.0 1.0 1.0 1.0)]
 
 -- drawDebug
 {-

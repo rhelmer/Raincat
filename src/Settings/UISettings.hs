@@ -20,4 +20,4 @@ messagePanelRect :: Rect
 messagePanelRect = Rect 0.0 maxWorldY (rectX toolsPanelRect) (fromGLdouble screenResHeight - maxWorldY)
 
 messagePanelColor :: Color4 Double
-messagePanelColor = Color4 0.91 0.91 0.91 1.0
+messagePanelColor = Color4 0.0 0.0 0.0 1.0

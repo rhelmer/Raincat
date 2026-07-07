@@ -77,6 +77,10 @@ foreign import javascript unsafe "globalThis.__raincat.ctx.font = $1"
 foreign import javascript unsafe "globalThis.__raincat.ctx.fillText($1, $2, $3)"
     ctxFillText :: JSString -> Float -> Float -> IO ()
 
+foreign import javascript unsafe
+  "globalThis.__raincat.drawGameText($1, $2, $3, $4, $5, $6, $7)"
+    drawGameText :: JSString -> Float -> Float -> Float -> Float -> Float -> Float -> IO ()
+
 foreign import javascript unsafe "globalThis.__raincat.ctx.beginPath()"
     ctxBeginPath :: IO ()
 

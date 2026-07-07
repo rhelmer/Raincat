@@ -102,11 +102,8 @@ drawTextureFlip x y tex alpha flipped = do
 drawString :: Float -> Float -> String -> Color4 Float -> IO ()
 drawString x y str (Color4 r g b a) = do
     (tx, ty) <- readIORef transformRef
-    JS.ctxSave
-    JS.ctxSetFillStyle (JS.colorToCss (realToFrac r) (realToFrac g) (realToFrac b) (realToFrac a))
-    -- OpenGL bitmap fonts used bottom-left baseline; map to canvas top-down.
-    JS.ctxFillText (JS.jsString str) (tx + x) (JS.flipY (ty + y))
-    JS.ctxRestore
+    JS.drawGameText (JS.jsString str) (tx + x) (JS.flipY (ty + y))
+        (realToFrac r) (realToFrac g) (realToFrac b) (realToFrac a)
 
 drawRect :: Nxt.Types.Rect -> Color4 Double -> IO ()
 drawRect (Rect rx ry rw rh) (Color4 r g b a) = do
